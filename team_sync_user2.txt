@@ -2,3 +2,6 @@
 Участник: №2
 GitHub username: PavelsSemjonovs
 Этот файл создан в VS Code для теста Commit / Push / Pull Request.
+
+
+Hi Pavel, my name is Igors and i'm tester
