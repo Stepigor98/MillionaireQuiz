@@ -1,0 +1,4 @@
+Проверка GitHub-синхронизации.
+Участник: №2
+GitHub username: PavelsSemjonovs
+Этот файл создан в VS Code для теста Commit / Push / Pull Request.
