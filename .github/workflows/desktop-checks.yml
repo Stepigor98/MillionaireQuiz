@@ -1,0 +1,35 @@
+name: Desktop checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: SoftwareProject2026
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Report runtime and compile sources
+        run: |
+          python -B -c "import sys, sqlite3, tkinter; print(sys.version); print('Tcl/Tk', tkinter.TclVersion, tkinter.TkVersion); print('SQLite', sqlite3.sqlite_version)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          @'
+          from pathlib import Path
+
+          for directory in ("MillionaireQuiz_Folder", "tests"):
+              for source in sorted(Path(directory).rglob("*.py")):
+                  compile(source.read_bytes(), str(source), "exec")
+          print("Source compilation PASS")
+          '@ | python -B -
+      - name: Import desktop entry point without opening a window
+        working-directory: SoftwareProject2026/MillionaireQuiz_Folder
+        run: python -B -c "from main import App; print(App.__name__)"
+      - name: Unit tests and temporary SQLite smoke
+        run: python -B -m unittest discover -s tests -v

@@ -14,61 +14,121 @@ This baseline is intentionally **not** a new course feature.
 
 The separate `MillionaireQuiz_Folder/ui/lifeline_demo.py` is an **optional Streamlit demonstration** of the 50/50 strategy. The 50/50 button is **not yet integrated** into the Tkinter game.
 
-## Run the main desktop application
+## Setup
 
-**Requirements:** Python 3.10+ with the standard-library `tkinter` and `sqlite3` modules, and a graphical desktop session. No `pip install` is needed for the main game.
+Use CPython 3.14 with its standard-library `tkinter` and `sqlite3` modules.
+The H2 checks ran with 64-bit Python 3.14.10, Tkinter reporting Tcl/Tk
+9.0/9.0, and SQLite 3.50.4. The Tcl/Tk values describe the reported
+major/minor versions. A GUI run needs the Tcl/Tk runtime files and a
+graphical session. On Linux, install the matching Tkinter OS package if
+needed (for example, `python3-tk` for the system Python on Debian/Ubuntu).
 
-1. Download/extract this project or clone its Git repository.
-2. On Windows, you can **double-click `START_HERE_WINDOWS.bat`** in the repository root. Alternatively, open a terminal inside `MillionaireQuiz_Folder`.
-3. Launch the game:
+The desktop application and checks require zero third-party Python packages.
+From the Git checkout root in PowerShell:
 
-   - Windows: `py main.py` (or `python main.py`)
-   - macOS/Linux: `python3 main.py`
+```powershell
+Set-Location SoftwareProject2026
+python -B -c "import sys, sqlite3, tkinter; print(sys.version); print('Tcl/Tk', tkinter.TclVersion, tkinter.TkVersion); print('SQLite', sqlite3.sqlite_version)"
+python -B -m tkinter
+```
 
-   Alternatively, from the repository root, use `python MillionaireQuiz_Folder/main.py` (or `python3` on your system).
+The Tk test command requires a display. Close the test window before
+starting the game.
 
-4. Click **Start Game**, enter a player name and play. You can also open **Question Bank (Admin)** and **Statistics** from the main menu.
+## Start with disposable data
 
-On some Linux distributions, Tkinter must be installed using your system package manager (for example, `python3-tk` on Debian/Ubuntu). The main game needs an active graphical display.
+Run from `SoftwareProject2026`. The app reads `MILLIONAIRE_DB_PATH` at
+import. Set it before launching Python. This example uses a unique
+absolute path with no credentials. First launch copies the bundled
+47-question fixture to that path.
 
-## Database — important for all four developers
+```powershell
+$hadDbOverride = Test-Path Env:MILLIONAIRE_DB_PATH
+$previousDbPath = $env:MILLIONAIRE_DB_PATH
+$quizDir = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+$env:MILLIONAIRE_DB_PATH = Join-Path $quizDir 'quiz.db'
+try {
+    python -B MillionaireQuiz_Folder/main.py
+    "START_EXIT=$LASTEXITCODE"
+} finally {
+    if ($hadDbOverride) {
+        $env:MILLIONAIRE_DB_PATH = $previousDbPath
+    } else {
+        Remove-Item Env:MILLIONAIRE_DB_PATH
+    }
+    $quizDb = Join-Path $quizDir 'quiz.db'
+    if (Test-Path -LiteralPath $quizDb) { Remove-Item -LiteralPath $quizDb }
+    if (Test-Path -LiteralPath $quizDir) { [System.IO.Directory]::Delete($quizDir) }
+}
+```
 
-- **Sample questions:** `MillionaireQuiz_Folder/data/quiz.db` (47 existing questions) are preserved as the **original read-only-by-convention sample**, tracked in Git.
-- **Your local writable copy:** on first launch, the app copies it to `MillionaireQuiz_Folder/local_data/quiz.db`.
-- Each teammate gets their own local writable file. `local_data/` is excluded by `.gitignore`, so personal test edits cannot accidentally modify the shared sample.
-- To reset your local questions, close the application, back up anything important, then delete **only** `local_data/quiz.db`; it will be recreated from the sample on the next launch.
-- For isolated testing, set `MILLIONAIRE_DB_PATH` to a disposable database path before starting the app.
-
-No production passwords, API keys or personal data are required. Do not commit local databases, credentials or private files.
+Click **Start Game**, enter a test name and play. **Question Bank (Admin)**
+and **Statistics** are also available. The tracked fixture is
+`MillionaireQuiz_Folder/data/quiz.db`. The default runtime file
+`MillionaireQuiz_Folder/local_data/quiz.db` is also tracked at the H1
+checkpoint. Use the override to protect both files. The tests create their
+own temporary copies and use synthetic CRUD rows.
 
 ## Baseline checks
 
-From the repository root, run standard-library unit tests:
+Run these headless checks from `SoftwareProject2026`. They match the
+Windows CI checks. The compilation check writes no bytecode.
 
-```bash
-python -m unittest discover -s tests -v
+```powershell
+@'
+from pathlib import Path
+
+for directory in ("MillionaireQuiz_Folder", "tests"):
+    for source in sorted(Path(directory).rglob("*.py")):
+        compile(source.read_bytes(), str(source), "exec")
+print("Source compilation PASS")
+'@ | python -B -
+"COMPILE_EXIT=$LASTEXITCODE"
+
+Push-Location MillionaireQuiz_Folder
+try {
+    python -B -c "from main import App; print(App.__name__)"
+    "IMPORT_EXIT=$LASTEXITCODE"
+} finally {
+    Pop-Location
+}
+
+python -B -m unittest discover -s tests -v
+"UNIT_EXIT=$LASTEXITCODE"
 ```
 
-Optional GUI smoke test (opens an actual Tkinter window, uses a temporary database):
+Expect compilation and import to exit 0 and all seven tests to pass. The
+database tests check fixture integrity, ordered question selection, CRUD,
+repeat initialization, a missing difficulty and temporary-file cleanup.
+The strategy tests check successful use and invalid data.
 
-```bash
-python tests/gui_smoke.py
+The separate GUI smoke needs working Tcl/Tk and an actual or virtual
+display. It creates Tk widgets and exercises game, admin and statistics
+paths on a temporary database. From `SoftwareProject2026` run:
+
+```powershell
+python -B tests/gui_smoke.py
+"GUI_EXIT=$LASTEXITCODE"
 ```
 
-On Linux without a physical display you can use `xvfb-run -a python tests/gui_smoke.py` if Xvfb is installed. The GUI smoke test runs through game, admin, and statistics paths without altering the sample database.
+Expect `GUI smoke PASS` and exit 0, including cleanup. Headless checks
+cover compilation, import and unit behavior. GUI startup, widget behavior,
+layout and keyboard interaction require a display. See
+[H2 evidence and handoff](docs/evidence/H2.md) for recorded results.
 
 ## Optional 50/50 Streamlit demonstration
 
-Only for the separate Streamlit demo (not needed for the desktop game):
+`requirements.txt` contains the separate demo's unpinned dependency.
+From `SoftwareProject2026`, in a separate environment:
 
-```bash
+```powershell
 python -m pip install -r requirements.txt
-streamlit run MillionaireQuiz_Folder/ui/lifeline_demo.py
+python -m streamlit run MillionaireQuiz_Folder/ui/lifeline_demo.py
 ```
 
 ## GitHub and course requirements
 
-This ZIP includes files but **not prior Git commit history**. If the existing Part I project already has a GitHub repository, preserve that repository and apply changes there; do not replace it with a new unrelated history.
+The Git checkout preserves the inherited Part I history. See [H1 evidence](docs/evidence/H1.md) for the baseline and its review record.
 
 For H1, record the original repository URL and baseline SHA, inherited features and existing issues, create one small scope/contract decision and obtain an independent human baseline check. Later stages H2–H6 use that evidence; do not claim they are complete now. The instructor must have access to issues, pull requests, reviews, check runs and releases, even if the repository is private.
 
