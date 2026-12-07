@@ -6,13 +6,16 @@ import sys
 import tempfile
 import unittest
 from contextlib import closing
+from copy import deepcopy
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 GAME_DIR = Path(__file__).resolve().parents[1] / "MillionaireQuiz_Folder"
 sys.path.insert(0, str(GAME_DIR))
 
+from app import App  # noqa: E402
 from data import db  # noqa: E402
+from screens.game_screen import GameScreen  # noqa: E402
 from lifelines.strategies import FiftyFiftyStrategy, LifelineContext  # noqa: E402
 
 
@@ -103,6 +106,141 @@ class LifelineBaselineTests(unittest.TestCase):
         result = self.context.use_lifeline(self.options, "London", True)
         self.assertEqual(result["message"], "Invalid question data.")
         self.assertTrue(result["lifeline_available"])
+
+
+class LifelineControllerTests(unittest.TestCase):
+    def setUp(self):
+        # Exercise the real session/controller without creating Tk widgets.
+        self.app = App.__new__(App)
+        self.app.game_run_id = 0
+        self.app.player_name = "Synthetic player"
+        self.app.reset_game()
+        self.app.current_win = 100
+        self.game = GameScreen.__new__(GameScreen)
+        self.game.app = self.app
+        self.game._loaded_run_id = None
+        self.game._lifeline_context = LifelineContext(FiftyFiftyStrategy())
+        self.game.render_question = Mock()
+        self.questions = [
+            {"text": "Synthetic question one", "options": ["A", "B", "C", "D"], "correct": 3},
+            {"text": "Synthetic question two", "options": ["W", "X", "Y", "Z"], "correct": 2},
+        ]
+        self.fetch = self.enterContext(patch(
+            "screens.game_screen.fetch_game_questions", return_value=self.questions
+        ))
+        self.game.on_show()
+        self.token = self.game.current_question_token()
+        self.assertIsNotNone(self.token)
+
+    def game_state(self):
+        return (
+            self.app.player_name,
+            self.app.current_index,
+            self.app.current_win,
+            self.app.lifeline_available,
+            self.app.hidden_answer_indices,
+            deepcopy(self.game.game_questions),
+        )
+
+    def test_success_and_repeat_keep_original_slots_and_game_data(self):
+        before = self.game_state()
+        with patch.object(
+            self.game._lifeline_context,
+            "use_lifeline",
+            wraps=self.game._lifeline_context.use_lifeline,
+        ) as strategy:
+            self.assertIsNone(self.game.activate_5050(self.token))
+            after = self.game_state()
+            self.assertEqual(after, (*before[:3], False, frozenset({1, 2}), before[5]))
+            self.assertIsInstance(self.game.activate_5050(self.token), str)
+            self.assertEqual(self.game_state(), after)
+            strategy.assert_called_once_with([0, 1, 2, 3], 3, True)
+
+    def test_invalid_question_is_rejected_before_selecting_slots(self):
+        valid = self.questions[0].copy()
+        invalid = (
+            {"options": ["A", "B", "C"]},
+            {"options": ["A", "B", " C ", "C"]},
+            {"options": ["A", "B", " ", "D"]},
+            {"options": ["A", "B", None, "D"]},
+            {"correct": True},
+            {"correct": -1},
+            {"correct": 4},
+        )
+        with patch.object(self.game._lifeline_context, "use_lifeline") as strategy:
+            for change in invalid:
+                with self.subTest(change=change):
+                    self.questions[0] = valid | change
+                    before = self.game_state()
+                    self.assertIsInstance(self.game.activate_5050(self.token), str)
+                    self.assertEqual(self.game_state(), before)
+            strategy.assert_not_called()
+
+    def test_selection_failure_preserves_state_and_allows_retry(self):
+        before = self.game_state()
+        failures = (
+            {"side_effect": RuntimeError("selection failed")},
+            {"return_value": {"visible_options": [3, 3], "lifeline_available": False, "message": "ok"}},
+            {"return_value": {"visible_options": [3, 0], "lifeline_available": False}},
+            {"return_value": {"visible_options": [3, False], "lifeline_available": False, "message": "ok"}},
+            {"return_value": {"visible_options": [1, 0], "lifeline_available": False, "message": "ok"}},
+        )
+        for failure in failures:
+            with self.subTest(failure=failure), patch.object(
+                self.game._lifeline_context, "use_lifeline", **failure
+            ):
+                self.assertIsInstance(self.game.activate_5050(self.token), str)
+                self.assertEqual(self.game_state(), before)
+
+        self.assertIsNone(self.game.activate_5050(self.token))
+        self.assertEqual(self.app.hidden_answer_indices, {1, 2})
+
+    def test_redraw_next_question_and_reset_keep_correct_lifecycle(self):
+        self.assertIsNone(self.game.activate_5050(self.token))
+        self.game.on_show()
+        self.fetch.assert_called_once()
+        self.assertEqual(self.app.hidden_answer_indices, {1, 2})
+
+        before = self.game_state()
+        self.game.choose(1, self.token)
+        self.assertEqual(self.game_state(), before)
+
+        self.game.choose(3, self.token)
+        self.assertEqual(self.app.current_index, 1)
+        self.assertFalse(self.app.lifeline_available)
+        self.assertEqual(self.app.hidden_answer_indices, set())
+        next_token = self.game.current_question_token()
+        self.assertNotEqual(next_token, self.token)
+        before = self.game_state()
+        self.game.choose(2, self.token)
+        self.assertIsInstance(self.game.activate_5050(self.token), str)
+        self.assertIsInstance(self.game.activate_5050(next_token), str)
+        self.assertEqual(self.game_state(), before)
+
+        self.app.reset_game()
+        self.assertIsNone(self.game.current_question_token())
+        self.fetch.return_value = deepcopy(self.questions)
+        self.game.on_show()
+        self.assertEqual(self.fetch.call_count, 2)
+        self.assertIs(self.game.game_questions, self.fetch.return_value)
+        self.assertTrue(self.app.lifeline_available)
+        self.assertEqual(self.app.hidden_answer_indices, set())
+        before = self.game_state()
+        self.game.choose(3, self.token)
+        self.assertIsInstance(self.game.activate_5050(self.token), str)
+        self.assertEqual(self.game_state(), before)
+        self.assertIsNone(self.game.activate_5050(self.game.current_question_token()))
+
+    def test_leaving_game_rejects_late_activation_and_answer(self):
+        self.app.frames = {"MainMenu": Mock(spec=["tkraise"])}
+        self.app.show("MainMenu")
+        self.assertIsNone(self.game.current_question_token())
+        before = self.game_state()
+        self.game.on_show()
+        self.fetch.assert_called_once()
+        self.game.choose(3, self.token)
+        self.assertIsInstance(self.game.activate_5050(self.token), str)
+        self.assertEqual(self.game_state(), before)
 
 
 if __name__ == "__main__":

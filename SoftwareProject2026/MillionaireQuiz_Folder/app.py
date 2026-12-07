@@ -35,6 +35,10 @@ class App(tk.Tk):
         self.player_name: str = ""
         self.current_index: int = 0
         self.current_win: int = 0
+        self.game_run_id = 0
+        self.game_active = False
+        self.lifeline_available = True
+        self.hidden_answer_indices: frozenset[int] = frozenset()
 
 # Admin state
         self.form_mode: str = "add"          # "add" | "edit"
@@ -65,6 +69,8 @@ class App(tk.Tk):
 # Show a screen by its name, choose screen on top, check screen status
     def show(self, name: str) -> None:
         frame = self.frames[name]
+        if name != "GameScreen":
+            self.game_active = False
         frame.tkraise()
         on_show = getattr(frame, "on_show", None)
         if callable(on_show):
@@ -73,5 +79,9 @@ class App(tk.Tk):
 
 # Resets game progress to start a new game
     def reset_game(self) -> None:
+        self.game_run_id += 1
+        self.game_active = False
         self.current_index = 0
         self.current_win = 0
+        self.lifeline_available = True
+        self.hidden_answer_indices = frozenset()

@@ -10,6 +10,37 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "MillionaireQuiz_Folder"))
 
 
+def exercise_lifeline_controller(app, db):
+    db.add_question("Controller smoke question", ["A", "B", "C", "D"], 3, "easy", "Smoke")
+    question_id = db.list_questions("Controller smoke question")[0]["id"]
+    question = db.get_question_by_id(question_id)
+    questions = [question, *db.fetch_game_questions()[1:]]
+    game = app.frames["GameScreen"]
+    app.reset_game()
+    with (
+        patch("screens.game_screen.fetch_game_questions", return_value=questions) as fetch,
+        patch.object(app, "report_callback_exception") as callback_errors,
+    ):
+        app.show("GameScreen")
+        token = game.current_question_token()
+        assert game.activate_5050(token) is None
+        game.on_show()
+        fetch.assert_called_once()
+        assert [button.cget("text") for button in game.answer_buttons] == ["A", "", "", "D"]
+        assert [str(button.cget("state")) for button in game.answer_buttons] == [
+            "normal", "disabled", "disabled", "normal",
+        ]
+        game.answer_buttons[1].invoke()
+        assert app.current_index == 0
+        game.answer_buttons[3].invoke()
+        callback_errors.assert_not_called()
+        assert app.current_index == 1
+        assert not app.lifeline_available and not app.hidden_answer_indices
+        assert [button.cget("text") for button in game.answer_buttons] == questions[1]["options"]
+        assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
+    print("Backend 50/50 controller smoke PASS: original slots and answer-button transition")
+
+
 def exercise_app():
     from app import App
     from data import db
@@ -81,6 +112,7 @@ def exercise_app():
         with patch("screens.question_bank.messagebox.askyesno", return_value=True):
             bank.delete()
         assert db.total_questions() == 47
+        exercise_lifeline_controller(app, db)
         print("GUI smoke PASS: start / answers / take money / loss / win / admin CRUD / statistics")
     finally:
         app.destroy()

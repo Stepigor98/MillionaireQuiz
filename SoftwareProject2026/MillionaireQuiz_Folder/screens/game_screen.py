@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, List, Dict
 
 from data.constants import PRIZES       # Importing the prize structure for the game
 from data.db import fetch_game_questions            # Function to fetch game questions from the database
+from lifelines.strategies import FiftyFiftyStrategy, LifelineContext
 
 
 
@@ -30,6 +31,9 @@ class GameScreen(tk.Frame):
         self.app = app
 
         self.game_questions: List[Dict] = []
+        self._loaded_run_id: int | None = None
+        self._rendered_question_token: tuple[int, int] | None = None
+        self._lifeline_context = LifelineContext(FiftyFiftyStrategy())
 
 
 
@@ -67,7 +71,6 @@ class GameScreen(tk.Frame):
                 text=f"Option {i + 1}",
                 width=38,
                 height=2,
-                command=lambda idx=i: self.choose(idx),
             )
             btn.grid(row=i // 2, column=i % 2, padx=10, pady=8)
             self.answer_buttons.append(btn)
@@ -88,18 +91,84 @@ class GameScreen(tk.Frame):
         )
 
     def on_show(self) -> None:
-        if self.app.current_index == 0:         # If it's the first question, take new questions from the database
+        if self._loaded_run_id != self.app.game_run_id:
+            self.game_questions = []
             try:
                 self.game_questions = fetch_game_questions()
-            except ValueError as ex:        # Check if database is valid
-                messagebox.showerror("DB error", str(ex))       # If not, then show error message
-                self.app.show("MainMenu")       # Return to main menu 
+            except ValueError as ex:
+                messagebox.showerror("DB error", str(ex))
+                self.app.show("MainMenu")
                 return
+            self._loaded_run_id = self.app.game_run_id
+            self.app.game_active = True
 
         self.render_question()
 
-    def render_question(self) -> None:           # if, else statement to update header text and next prize
-        i = self.app.current_index
+    def current_question_token(self) -> tuple[int, int] | None:
+        """Return the active game and question identity for a UI callback."""
+        index = self.app.current_index
+        if (
+            self.app.game_active
+            and self._loaded_run_id == self.app.game_run_id
+            and 0 <= index < len(self.game_questions)
+        ):
+            return self.app.game_run_id, index
+        return None
+
+    def activate_5050(self, question_token: tuple[int, int] | None) -> str | None:
+        """Spend 50/50 for the given question, or return a rejection message."""
+        current = self.current_question_token()
+        if current is None or question_token != current:
+            return "This question is no longer active."
+        if not self.app.lifeline_available:
+            return "50/50 has already been used."
+
+        question = self.game_questions[current[1]]
+        if not isinstance(question, dict):
+            return "Invalid question data."
+        options = question.get("options")
+        correct = question.get("correct")
+        if (
+            not isinstance(options, (list, tuple))
+            or len(options) != 4
+            or any(not isinstance(option, str) or not option.strip() for option in options)
+            or len({option.strip() for option in options}) != 4
+            or type(correct) is not int
+            or not 0 <= correct < 4
+        ):
+            return "Invalid question data."
+
+        original_slots = (0, 1, 2, 3)
+        slots = list(original_slots)
+        failure = "50/50 could not be applied. Please try again."
+        try:
+            result = self._lifeline_context.use_lifeline(slots, correct, True)
+        except Exception:
+            return failure
+        if not isinstance(result, dict) or tuple(slots) != original_slots:
+            return failure
+
+        visible = result.get("visible_options")
+        if (
+            result.get("lifeline_available") is not False
+            or not isinstance(result.get("message"), str)
+            or not isinstance(visible, (list, tuple))
+            or len(visible) != 2
+            or any(type(slot) is not int or slot not in original_slots for slot in visible)
+            or visible[0] == visible[1]
+            or correct not in visible
+        ):
+            return failure
+
+        hidden = frozenset(original_slots).difference(visible)
+        self.app.hidden_answer_indices, self.app.lifeline_available = hidden, False
+        return None
+
+    def render_question(self) -> None:
+        token = self.current_question_token()
+        if token is None:
+            return
+        _, i = token
         next_prize = PRIZES[i] if i < len(PRIZES) else PRIZES[-1]
 
 
@@ -124,19 +193,33 @@ class GameScreen(tk.Frame):
         self.question_label.config(text=q["text"])
 
         for idx, option in enumerate(q["options"]):
-            self.answer_buttons[idx].config(text=option, state="normal")
+            button = self.answer_buttons[idx]
+            hidden = idx in self.app.hidden_answer_indices
+            button.config(text="" if hidden else option, state="disabled" if hidden else "normal")
+            if token != self._rendered_question_token:
+                old_command = str(button.cget("command"))
+                button.config(command=lambda slot=idx, question=token: self.choose(slot, question))
+                if old_command:
+                    button.deletecommand(old_command)
+        self._rendered_question_token = token
 
 
 
 # When an answer is chosen, check if it's correct, update winnings and question number or finish the game
-    def choose(self, idx: int) -> None:
-        i = self.app.current_index
+    def choose(self, idx: int, question_token: tuple[int, int] | None = None) -> None:
+        current = self.current_question_token()
+        if current is None or (question_token is not None and question_token != current):
+            return
+        if type(idx) is not int or not 0 <= idx < 4 or idx in self.app.hidden_answer_indices:
+            return
+        _, i = current
         q = self.game_questions[i]
         correct = q["correct"]
 
         if idx == correct:
             self.app.current_win = PRIZES[i]
             self.app.current_index += 1
+            self.app.hidden_answer_indices = frozenset()
 
 
             
@@ -155,6 +238,8 @@ class GameScreen(tk.Frame):
 
 #Player choose take money option, show this message:
     def take_money(self) -> None:
+        if self.current_question_token() is None:
+            return
         self.finish("You took the money", f"You took €{self.app.current_win}. Game finished.")
 
 

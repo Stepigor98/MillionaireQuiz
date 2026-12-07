@@ -97,14 +97,16 @@ python -B -m unittest discover -s tests -v
 "UNIT_EXIT=$LASTEXITCODE"
 ```
 
-Expect compilation and import to exit 0 and all seven tests to pass. The
-database tests check fixture integrity, ordered question selection, CRUD,
+Expect compilation, import and the unit suite to exit 0. The database
+tests cover fixture integrity, ordered question selection, CRUD,
 repeat initialization, a missing difficulty and temporary-file cleanup.
-The strategy tests check successful use and invalid data.
+The lifeline tests cover input validation, original slots, repeat use,
+failed selection followed by retry, and the question and game lifecycle.
 
 The separate GUI smoke needs working Tcl/Tk and an actual or virtual
-display. It creates Tk widgets and exercises game, admin and statistics
-paths on a temporary database. From `SoftwareProject2026` run:
+display. It exercises game, admin and statistics paths on a temporary
+database. It also calls the 50/50 controller and checks the existing
+answer widgets through a question transition. From `SoftwareProject2026` run:
 
 ```powershell
 python -B tests/gui_smoke.py
