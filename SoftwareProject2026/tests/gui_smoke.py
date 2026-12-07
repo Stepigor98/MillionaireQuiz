@@ -23,7 +23,26 @@ def exercise_lifeline_controller(app, db):
     ):
         app.show("GameScreen")
         token = game.current_question_token()
-        assert game.activate_5050(token) is None
+        before = (app.current_index, app.current_win, tuple(question["options"]))
+        assert str(game.lifeline_btn.cget("state")) == "normal"
+        with patch.object(
+            game._lifeline_context, "use_lifeline",
+            side_effect=RuntimeError("Synthetic selection failure"),
+        ):
+            game.lifeline_btn.invoke()
+        assert app.lifeline_available and not app.hidden_answer_indices
+        assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
+        assert [button.cget("text") for button in game.answer_buttons] == question["options"]
+        assert "try again" in game.lifeline_status.cget("text").lower()
+        assert (app.current_index, app.current_win, tuple(question["options"])) == before
+
+        game.lifeline_btn.invoke()
+        assert game.lifeline_btn.cget("text") == "50/50 used"
+        assert str(game.lifeline_btn.cget("state")) == "disabled"
+        assert (app.current_index, app.current_win, tuple(question["options"])) == before
+        game.lifeline_btn.invoke()
+        game.use_5050(token)
+        assert not app.lifeline_available and app.hidden_answer_indices == {1, 2}
         game.on_show()
         fetch.assert_called_once()
         assert [button.cget("text") for button in game.answer_buttons] == ["A", "", "", "D"]
@@ -38,8 +57,25 @@ def exercise_lifeline_controller(app, db):
         assert not app.lifeline_available and not app.hidden_answer_indices
         assert [button.cget("text") for button in game.answer_buttons] == questions[1]["options"]
         assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
-    print("Backend 50/50 controller smoke PASS: original slots and answer-button transition")
+        assert str(game.lifeline_btn.cget("state")) == "disabled"
 
+        wrong_slot = (questions[1]["correct"] + 1) % 4
+        game.answer_buttons[wrong_slot].invoke()
+        assert not app.game_active
+
+        app.frames["ResultScreen"].play_again()
+        start = app.frames["StartGame"]
+        start.name_var.set("Frontend smoke")
+        start.start()
+        assert game.current_question_token() != token
+        assert app.lifeline_available and not app.hidden_answer_indices
+        assert game.lifeline_btn.cget("text") == "50/50"
+        assert str(game.lifeline_btn.cget("state")) == "normal"
+        assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
+        game.lifeline_btn.invoke()
+        assert not app.lifeline_available and app.hidden_answer_indices == {1, 2}
+        callback_errors.assert_not_called()
+    print("Frontend 50/50 UI smoke PASS: error / retry / repeat / progression / new game")
 
 def exercise_app():
     from app import App

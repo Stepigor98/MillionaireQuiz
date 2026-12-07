@@ -78,17 +78,27 @@ class GameScreen(tk.Frame):
         bottom = tk.Frame(content)
         bottom.pack()
 
-
-# Create Take money button:
-        self.take_btn = tk.Button(bottom, text="Take money", width=16, command=self.take_money)
-        self.take_btn.grid(row=0, column=0, padx=8)
-
-
-
-# Create menu button:
-        tk.Button(bottom, text="Menu", width=16, command=lambda: self.app.show("MainMenu")).grid(
-            row=0, column=1, padx=8
+        self.lifeline_btn = tk.Button(
+            bottom, text="50/50", width=16,
+            state="disabled", takefocus=False,
         )
+        self.lifeline_btn.grid(row=0, column=0, padx=8)
+
+        self.take_btn = tk.Button(
+            bottom, text="Take money", width=16, command=self.take_money,
+        )
+        self.take_btn.grid(row=0, column=1, padx=8)
+
+        tk.Button(
+            bottom, text="Menu", width=16,
+            command=lambda: self.app.show("MainMenu"),
+        ).grid(row=0, column=2, padx=8)
+
+        self.lifeline_status = tk.Label(
+            content, text="", font=("Arial", 10),
+            wraplength=660, justify="center",
+        )
+        self.lifeline_status.pack(pady=(10, 0))
 
     def on_show(self) -> None:
         if self._loaded_run_id != self.app.game_run_id:
@@ -164,6 +174,14 @@ class GameScreen(tk.Frame):
         self.app.hidden_answer_indices, self.app.lifeline_available = hidden, False
         return None
 
+    def use_5050(self, question_token: tuple[int, int] | None) -> None:
+        feedback = self.activate_5050(question_token)
+        if feedback is not None:
+            self.lifeline_status.config(text=feedback)
+            return
+        self.render_question()
+
+
     def render_question(self) -> None:
         token = self.current_question_token()
         if token is None:
@@ -201,7 +219,26 @@ class GameScreen(tk.Frame):
                 button.config(command=lambda slot=idx, question=token: self.choose(slot, question))
                 if old_command:
                     button.deletecommand(old_command)
+
+        if token != self._rendered_question_token:
+            old_command = str(self.lifeline_btn.cget("command"))
+            self.lifeline_btn.config(
+                command=lambda question=token: self.use_5050(question),
+            )
+            if old_command:
+                self.lifeline_btn.deletecommand(old_command)
+
         self._rendered_question_token = token
+        available = self.app.lifeline_available
+        self.lifeline_btn.config(
+            text="50/50" if available else "50/50 used",
+            state="normal" if available else "disabled",
+            takefocus=available,
+        )
+        self.lifeline_status.config(
+            text=("50/50 available (once per game)." if available
+                  else "50/50 used for this game."),
+        )
 
 
 
