@@ -15,6 +15,7 @@ def exercise_lifeline_controller(app, db):
     question_id = db.list_questions("Controller smoke question")[0]["id"]
     question = db.get_question_by_id(question_id)
     questions = [question, *db.fetch_game_questions()[1:]]
+    database_before = db.DB_PATH.read_bytes()
     game = app.frames["GameScreen"]
     app.reset_game()
     with (
@@ -25,6 +26,20 @@ def exercise_lifeline_controller(app, db):
         token = game.current_question_token()
         before = (app.current_index, app.current_win, tuple(question["options"]))
         assert str(game.lifeline_btn.cget("state")) == "normal"
+
+        invalid_question = {**question, "options": ["A", " A ", "C", "D"]}
+        questions[0] = invalid_question
+        game.render_question()
+        with patch.object(game._lifeline_context, "use_lifeline") as strategy:
+            game.lifeline_btn.invoke()
+            strategy.assert_not_called()
+        assert game.lifeline_status.cget("text") == "Invalid question data."
+        assert app.lifeline_available and not app.hidden_answer_indices
+        assert [button.cget("text") for button in game.answer_buttons] == invalid_question["options"]
+        assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
+        questions[0] = question
+        game.render_question()
+
         with patch.object(
             game._lifeline_context, "use_lifeline",
             side_effect=RuntimeError("Synthetic selection failure"),
@@ -36,12 +51,16 @@ def exercise_lifeline_controller(app, db):
         assert "try again" in game.lifeline_status.cget("text").lower()
         assert (app.current_index, app.current_win, tuple(question["options"])) == before
 
-        game.lifeline_btn.invoke()
-        assert game.lifeline_btn.cget("text") == "50/50 used"
-        assert str(game.lifeline_btn.cget("state")) == "disabled"
+        with patch.object(
+            game._lifeline_context, "use_lifeline", wraps=game._lifeline_context.use_lifeline,
+        ) as strategy:
+            game.lifeline_btn.invoke()
+            assert game.lifeline_btn.cget("text") == "50/50 used"
+            assert str(game.lifeline_btn.cget("state")) == "disabled"
+            game.lifeline_btn.invoke()
+            game.use_5050(token)
+            strategy.assert_called_once_with([0, 1, 2, 3], 3, True)
         assert (app.current_index, app.current_win, tuple(question["options"])) == before
-        game.lifeline_btn.invoke()
-        game.use_5050(token)
         assert not app.lifeline_available and app.hidden_answer_indices == {1, 2}
         game.on_show()
         fetch.assert_called_once()
@@ -74,8 +93,20 @@ def exercise_lifeline_controller(app, db):
         assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
         game.lifeline_btn.invoke()
         assert not app.lifeline_available and app.hidden_answer_indices == {1, 2}
+
+        for expected_index in range(3):
+            slot = questions[expected_index]["correct"]
+            game.answer_buttons[slot].invoke()
+            assert app.current_index == expected_index + 1
+        assert app.current_win == 100
+        assert str(game.take_btn.cget("state")) == "normal"
+        game.take_btn.invoke()
+        assert not app.game_active
+        assert "€100" in app.frames["ResultScreen"].msg_lbl.cget("text")
+        assert db.DB_PATH.read_bytes() == database_before
         callback_errors.assert_not_called()
-    print("Frontend 50/50 UI smoke PASS: error / retry / repeat / progression / new game")
+    print("Frontend 50/50 UI smoke PASS: validation / error / retry / repeat / progression / replay / cash-out / unchanged SQLite")
+
 
 def exercise_app():
     from app import App
