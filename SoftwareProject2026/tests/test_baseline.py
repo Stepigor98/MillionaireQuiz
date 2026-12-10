@@ -176,10 +176,48 @@ class LifelineControllerTests(unittest.TestCase):
                     self.assertEqual(self.game_state(), before)
             strategy.assert_not_called()
 
+    def test_missing_question_fields_preserve_state_and_skip_strategy(self):
+        valid = self.questions[0].copy()
+        for field in ("options", "correct"):
+            with self.subTest(field=field), patch.object(
+                self.game._lifeline_context, "use_lifeline"
+            ) as strategy:
+                self.questions[0] = {name: value for name, value in valid.items() if name != field}
+                before = self.game_state()
+                self.assertIsInstance(self.game.activate_5050(self.token), str)
+                self.assertEqual(self.game_state(), before)
+                strategy.assert_not_called()
+
+    def test_trimmed_labels_are_case_sensitive_and_original_text_is_preserved(self):
+        self.questions[0] = {
+            "text": "Case-sensitive labels",
+            "options": [" A ", "a", "C", "D"],
+            "correct": 0,
+            "level": "easy",
+            "category": "Synthetic",
+        }
+        before = self.game_state()
+
+        self.assertIsNone(self.game.activate_5050(self.token))
+
+        player, index, winnings, available, hidden, questions = self.game_state()
+        self.assertEqual((player, index, winnings), before[:3])
+        self.assertIs(available, False)
+        self.assertEqual(len(hidden), 2)
+        self.assertLessEqual(hidden, {1, 2, 3})
+        self.assertEqual(questions, before[-1])
+
     def test_selection_failure_preserves_state_and_allows_retry(self):
         before = self.game_state()
+
+        def change_input_slots(slots, _correct, _available):
+            slots.reverse()
+            return {"visible_options": [3, 0], "lifeline_available": False, "message": "ok"}
+
         failures = (
             {"side_effect": RuntimeError("selection failed")},
+            {"side_effect": change_input_slots},
+            {"return_value": None},
             {"return_value": {"visible_options": [3, 3], "lifeline_available": False, "message": "ok"}},
             {"return_value": {"visible_options": [3, 0], "lifeline_available": False}},
             {"return_value": {"visible_options": [3, False], "lifeline_available": False, "message": "ok"}},
@@ -193,6 +231,7 @@ class LifelineControllerTests(unittest.TestCase):
                 self.assertEqual(self.game_state(), before)
 
         self.assertIsNone(self.game.activate_5050(self.token))
+        self.assertFalse(self.app.lifeline_available)
         self.assertEqual(self.app.hidden_answer_indices, {1, 2})
 
     def test_redraw_next_question_and_reset_keep_correct_lifecycle(self):
@@ -230,6 +269,34 @@ class LifelineControllerTests(unittest.TestCase):
         self.assertIsInstance(self.game.activate_5050(self.token), str)
         self.assertEqual(self.game_state(), before)
         self.assertIsNone(self.game.activate_5050(self.game.current_question_token()))
+
+    def test_surviving_wrong_slot_still_ends_game_and_loses_winnings(self):
+        result = Mock(spec=["set_result", "tkraise"])
+        self.app.frames = {"ResultScreen": result}
+        self.assertIsNone(self.game.activate_5050(self.token))
+        # The ADR's deterministic rule keeps original slot A alongside correct D.
+        self.assertNotIn(0, self.app.hidden_answer_indices)
+        self.game.choose(0, self.token)
+
+        self.assertEqual(self.app.current_index, 0)
+        self.assertEqual(self.app.current_win, 0)
+        self.assertFalse(self.app.game_active)
+        result.set_result.assert_called_once()
+        self.assertEqual(result.set_result.call_args.args[0], "Game over")
+
+    def test_finished_game_rejects_first_activation_before_selecting_slots(self):
+        result = Mock(spec=["set_result", "tkraise"])
+        self.app.frames = {"ResultScreen": result}
+        self.game.choose(0, self.token)  # Lose by selecting A while D is correct.
+        result.set_result.assert_called_once()
+        self.assertIsNone(self.game.current_question_token())
+        self.assertTrue(self.app.lifeline_available)
+        before = self.game_state()
+
+        with patch.object(self.game._lifeline_context, "use_lifeline") as strategy:
+            self.assertIsInstance(self.game.activate_5050(self.token), str)
+            strategy.assert_not_called()
+        self.assertEqual(self.game_state(), before)
 
     def test_leaving_game_rejects_late_activation_and_answer(self):
         self.app.frames = {"MainMenu": Mock(spec=["tkraise"])}
