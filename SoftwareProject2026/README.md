@@ -8,11 +8,10 @@ This baseline is intentionally **not** a new course feature.
 
 - Enter a player name and play 10 quiz questions (3 easy, 3 medium, 3 hard, 1 expert).
 - Each question has four options and one correct answer.
-- Win prizes for correct answers; take the money from €100 onward or lose on a wrong answer.
+- Win prizes for correct answers; take the money from €100 onward or lose all on a wrong answer.
 - Manage questions (add, edit, delete, search and filter by difficulty/category).
 - View question counts by difficulty and category.
-
-The separate `MillionaireQuiz_Folder/ui/lifeline_demo.py` is an **optional Streamlit demonstration** of the 50/50 strategy. The 50/50 button is **not yet integrated** into the Tkinter game.
+- Use the 50/50 lifeline once per game to remove two incorrect answers.
 
 ## Setup
 
