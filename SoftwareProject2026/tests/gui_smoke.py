@@ -105,6 +105,68 @@ def exercise_lifeline_controller(app, db):
         assert "€100" in app.frames["ResultScreen"].msg_lbl.cget("text")
         assert db.DB_PATH.read_bytes() == database_before
         callback_errors.assert_not_called()
+
+        def click_label(screen, label):
+            pending = [screen]
+            while pending:
+                widget = pending.pop()
+                if widget.winfo_class() == "Button" and widget.cget("text") == label:
+                    widget.invoke()
+                    return
+                pending.extend(widget.winfo_children())
+            raise AssertionError(f"Button not found: {label}")
+
+        # H3-02/H3-08: original widget positions and surviving wrong answer.
+        result = app.frames["ResultScreen"]
+        click_label(result, "Play again")
+        start.name_var.set("H3 Frontend")
+        click_label(start, "Start")
+        original_buttons = tuple(game.answer_buttons)
+        positions = [
+            (button.grid_info()["row"], button.grid_info()["column"])
+            for button in original_buttons
+        ]
+        assert positions == [(0, 0), (0, 1), (1, 0), (1, 1)]
+        questions_before = [
+            {**item, "options": list(item["options"])}
+            for item in game.game_questions
+        ]
+        game.lifeline_btn.invoke()
+        assert [button.cget("text") for button in game.answer_buttons] == ["A", "", "", "D"]
+        assert tuple(game.answer_buttons) == original_buttons
+        assert [
+            (button.grid_info()["row"], button.grid_info()["column"])
+            for button in game.answer_buttons
+        ] == positions
+        assert game.game_questions == questions_before
+        game.answer_buttons[0].invoke()
+        assert not app.game_active
+        assert app.current_index == 0 and app.current_win == 0
+        assert result.title_lbl.cget("text") == "Game over"
+        assert "Wrong answer" in result.msg_lbl.cget("text")
+
+        # H3-05: restart through the actual Menu / Start Game / Start callbacks.
+        click_label(result, "Play again")
+        click_label(start, "Start")
+        game.lifeline_btn.invoke()
+        used_token = game.current_question_token()
+        fetches_before = fetch.call_count
+        click_label(game, "Menu")
+        assert not app.game_active
+        click_label(app.frames["MainMenu"], "Start Game")
+        click_label(start, "Start")
+        assert fetch.call_count == fetches_before + 1
+        assert game.current_question_token() != used_token
+        assert app.lifeline_available and not app.hidden_answer_indices
+        assert str(game.lifeline_btn.cget("state")) == "normal"
+        assert game.lifeline_btn.cget("text") == "50/50"
+        assert [button.cget("text") for button in game.answer_buttons] == question["options"]
+        assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
+        game.lifeline_btn.invoke()
+        assert not app.lifeline_available and app.hidden_answer_indices == {1, 2}
+        assert db.DB_PATH.read_bytes() == database_before
+        callback_errors.assert_not_called()
+    print("H3 Frontend smoke PASS: original slots / surviving wrong answer / menu restart")
     print("Frontend 50/50 UI smoke PASS: validation / error / retry / repeat / progression / replay / cash-out / unchanged SQLite")
 
 

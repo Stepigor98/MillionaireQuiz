@@ -157,3 +157,50 @@ Codex supplied the traceability matrix, pre-run expectations and reproduction co
 The runner also observed a surviving neighbor in the same row or column and an eliminated opposite corner in the questions they tried. [GameScreen](../../MillionaireQuiz_Folder/screens/game_screen.py) places A/B on the top row and C/D on the bottom row. The [strategy](../../MillionaireQuiz_Folder/lifelines/strategies.py) keeps the correct slot and the first wrong slot in input order. For A, B and C as the correct slot, the respective wrong survivors are B, A and A. For D as the correct slot, the survivor is A, so the two survivors are diagonal. The H2 smoke checks that D-correct example. H1 specifies original positions and two wrong eliminations, with no geometric constraint.
 
 The question identity and answer-key method were not specified. Differences across games do not establish randomness for a fixed question. Repeat activation, next-question behavior and cash-out have automated smoke evidence from the personal run. Separate manual observations for those paths remain pending. Human review, contribution rationale and the final human decision remain pending.
+
+## H3 Frontend functional verification
+
+Checked revision: `ec90b5900d31ce6f9132fb345c6e85c783816d2a` with the Frontend extension to `tests/gui_smoke.py` in the working tree.
+
+Human runner: Arturs Vitols / FrostyPaw.
+
+Environment: Windows PowerShell, Python 3.13.17, Tcl/Tk 8.6.15 and SQLite 3.50.4.
+
+### Scope and results
+
+The existing [GUI smoke](../../tests/gui_smoke.py) was extended to check widget positions, grading through the surviving wrong-answer button and restart through Menu / Start Game / Start. These checks cover real Tk widgets and callbacks that the headless controller tests do not create.
+
+The following results update the existing H3 matrix without changing H1 expectations.
+
+| Cases | Expected and observed |
+| --- | --- |
+| H3-02, H3-08 | With D correct, A and D remained in their original positions. Widget identity, grid coordinates and original question data were preserved. Selecting A produced Game over; selecting D advanced correctly. |
+| H3-03, H3-04 | Repeat activation had no further effect. Redraw preserved hidden answers. The next question restored four answers while the lifeline remained used. |
+| H3-01, H3-05 | Play again and Menu / Start Game / Start restored four enabled answers and an available lifeline. Automated and manual checks passed. |
+| H3-06, H3-07 | Invalid labels and selection failure preserved state. The controlled manual failure left four answers and the lifeline available; retry succeeded. |
+| H3-09 | The smoke's temporary SQLite byte comparison passed. Read-only checks also confirmed unchanged tracked database hashes. |
+| H3-10 | Mouse and Tab/Space activation worked at 760 × 550. Controls and feedback remained visible. |
+
+### Execution
+
+From the repository root:
+
+```powershell
+py -B SoftwareProject2026/tests/gui_smoke.py
+"H3_GUI_EXIT=$LASTEXITCODE"
+```
+
+Expected: all assertions pass and exit 0.
+Actual: all three PASS messages printed, `H3_GUI_EXIT=0`.
+
+The visible run used a temporary stdin launcher with ten synthetic A/B/C/D questions, D correct, player name `111` and one controlled first-attempt strategy failure. The runner confirmed all five manual steps: error/retry, disabled reuse, correct-answer progression, Menu restart, wrong-answer loss and Play again. The window closed without callback exceptions, `H3_MANUAL_EXIT=0`.
+
+The [Backend review](https://github.com/Stepigor98/MillionaireQuiz/commit/ec90b5900d31ce6f9132fb345c6e85c783816d2a#commitcomment-214697287) records the separate personal run of 16 unit tests at the Backend revision, with exit 0.
+
+### Assistance and limitations
+
+Codex assisted with the creation of the test suite and prepared a provisional launch schedule. The tests were carried out by an operator, who also performed checks on the mouse and keyboard.
+
+Branch coverage was not recalculated. This run used Python 3.13 rather than the documented 3.14. Fresh setup and full accessibility compliance are not established by these checks.
+
+Proposed later user/proxy scenario: start a game, use 50/50, select a remaining answer, start a new game and report whether availability and feedback are understandable. No independent user/proxy feedback is claimed here.
