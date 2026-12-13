@@ -1,10 +1,9 @@
-# Millionaire Quiz — Part I baseline
+# Millionaire Quiz — H3 release notes (draft)
 
 Millionaire Quiz is a desktop game built using **Python, Tkinter, and SQLite**.
-It is the existing Part I project that will be developed in the H1–H6 course stages.
-This baseline is intentionally **not** a new course feature.
+The proposed tag is `v0.2`. The release SHA, final CI and publication are pending.
 
-## Existing working features
+## Inherited from Part I
 
 - Enter a player name and play 10 quiz questions (3 easy, 3 medium, 3 hard, 1 expert).
 - Each question has four options and one correct answer.
@@ -12,22 +11,55 @@ This baseline is intentionally **not** a new course feature.
 - Manage questions (add, edit, delete, search and filter by difficulty/category).
 - View question counts by difficulty and category.
 
-The separate `MillionaireQuiz_Folder/ui/lifeline_demo.py` is an **optional Streamlit demonstration** of the 50/50 strategy. The 50/50 button is **not yet integrated** into the Tkinter game.
+Part I also included a standalone 50/50 strategy and an optional Streamlit demo.
+
+## H2 desktop feature
+
+Use **50/50** once per game with a click or Tab and Space. Two wrong answers
+are cleared and disabled. The correct answer and the first wrong answer in
+input order keep their original positions and grading. Redrawing preserves
+the hidden slots. The next question restores all four answers while the
+button stays disabled as **50/50 used**. Play again or start a new game
+from the menu to reset it. Invalid input or selection failure leaves an
+unused lifeline available for retry. The session state stays in memory.
+
+## H3 verification and limits
+
+H3 adds regression tests and evidence. The application matches the H2
+checkpoint. On the [reviewed revision](docs/evidence/H3.md), 16 unit tests
+and three Tkinter smoke sections passed. New checks cover missing fields,
+case-sensitive labels and whitespace, failed selection, original answer
+positions, wrong-answer grading, post-game rejection and menu restart.
+The repeat-use test detected removal of the availability check in isolation.
+
+Windows CI runs the headless checks below. GUI smoke requires a display.
+Check mouse and Tab/Space separately at 760 × 550. The deterministic choice
+of survivor can make some positions predictable. The structural report
+covers two modules and leaves three branch outcomes and the SQLite load
+exception unverified. See [H3 evidence](docs/evidence/H3.md) for scope.
 
 ## Setup
 
 Use CPython 3.14 with its standard-library `tkinter` and `sqlite3` modules.
-The H2 checks ran with 64-bit Python 3.14.10, Tkinter reporting Tcl/Tk
+The H3 setup check ran with 64-bit Python 3.14.10, Tkinter reporting Tcl/Tk
 9.0/9.0, and SQLite 3.50.4. The Tcl/Tk values describe the reported
 major/minor versions. A GUI run needs the Tcl/Tk runtime files and a
 graphical session. On Linux, install the matching Tkinter OS package if
 needed (for example, `python3-tk` for the system Python on Debian/Ubuntu).
 
 The desktop application and checks require zero third-party Python packages.
-From the Git checkout root in PowerShell:
+From the Git checkout root in a fresh PowerShell session, use a temporary
+environment. Keep this session open for the commands below. If the launcher
+is unavailable, replace `py -3.14` with `python` after verifying version 3.14.
 
 ```powershell
 Set-Location SoftwareProject2026
+$venv = Join-Path $env:TEMP ('quiz-env-' + [guid]::NewGuid())
+py -3.14 -B -m venv --without-pip $venv
+if ($LASTEXITCODE -ne 0) { throw 'Environment setup failed' }
+$env:Path = (Join-Path $venv 'Scripts') + ';' + $env:Path
+python -B -c "import sys; assert sys.prefix != sys.base_prefix and sys.version_info[:2] == (3, 14); print(sys.executable)"
+if ($LASTEXITCODE -ne 0) { throw 'Check the Python interpreter' }
 python -B -c "import sys, sqlite3, tkinter; print(sys.version); print('Tcl/Tk', tkinter.TclVersion, tkinter.TkVersion); print('SQLite', sqlite3.sqlite_version)"
 python -B -m tkinter
 ```
@@ -69,7 +101,7 @@ and **Statistics** are also available. The tracked fixture is
 checkpoint. Use the override to protect both files. The tests create their
 own temporary copies and use synthetic CRUD rows.
 
-## Baseline checks
+## H3 checks
 
 Run these headless checks from `SoftwareProject2026`. They match the
 Windows CI checks. The compilation check writes no bytecode.
@@ -113,7 +145,8 @@ python -B tests/gui_smoke.py
 "GUI_EXIT=$LASTEXITCODE"
 ```
 
-Expect `GUI smoke PASS` and exit 0, including cleanup. Headless checks
+Expect `H3 Frontend smoke PASS`, `Frontend 50/50 UI smoke PASS` and
+`GUI smoke PASS` with exit 0, including cleanup. Headless checks
 cover compilation, import and unit behavior. GUI startup, widget behavior,
 layout and keyboard interaction require a display. See
 [H2 evidence and handoff](docs/evidence/H2.md) for recorded results.
