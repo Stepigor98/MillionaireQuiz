@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import closing
 from copy import deepcopy
+from itertools import product
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -106,6 +107,59 @@ class LifelineBaselineTests(unittest.TestCase):
         result = self.context.use_lifeline(self.options, "London", True)
         self.assertEqual(result["message"], "Invalid question data.")
         self.assertTrue(result["lifeline_available"])
+
+
+class _BehavioralFiftyFiftyFake:
+    """An in-memory selection strategy for the shared slot contract."""
+
+    def apply(self, options, correct_answer, lifeline_available):
+        visible = list(options)
+        if not lifeline_available:
+            message = "50/50 lifeline has already been used."
+        elif len(visible) != 4 or correct_answer not in visible:
+            message = "Invalid question data."
+        elif visible.count(correct_answer) != 1:
+            message = "Invalid answer options."
+        else:
+            visible.remove(correct_answer)
+            visible = [correct_answer, visible[0]]
+            lifeline_available = False
+            message = "50/50 lifeline used successfully."
+
+        return {
+            "visible_options": visible,
+            "lifeline_available": lifeline_available,
+            "message": message,
+        }
+
+
+class LifelineStrategyContractTests(unittest.TestCase):
+    def assert_strategy_contract(self, strategy):
+        context = LifelineContext(strategy)
+        original_slots = [0, 1, 2, 3]
+        used = "50/50 lifeline used successfully."
+        cases = (
+            (3, True, [3, 0], False, used),
+            (0, True, [0, 1], False, used),
+            (3, False, [0, 1, 2, 3], False, "50/50 lifeline has already been used."),
+            (4, True, [0, 1, 2, 3], True, "Invalid question data."),
+        )
+
+        for correct, available, visible, remaining, message in cases:
+            with self.subTest(correct=correct, available=available):
+                slots = original_slots.copy()
+                result = context.use_lifeline(slots, correct, available)
+
+                self.assertEqual(result["visible_options"], visible)
+                self.assertIs(result["lifeline_available"], remaining)
+                self.assertEqual(result["message"], message)
+                self.assertEqual(slots, original_slots)
+
+    def test_strategy_contract_on_production(self):
+        self.assert_strategy_contract(FiftyFiftyStrategy())
+
+    def test_strategy_contract_on_behavioral_fake(self):
+        self.assert_strategy_contract(_BehavioralFiftyFiftyFake())
 
 
 class LifelineControllerTests(unittest.TestCase):
@@ -269,6 +323,97 @@ class LifelineControllerTests(unittest.TestCase):
         self.assertIsInstance(self.game.activate_5050(self.token), str)
         self.assertEqual(self.game_state(), before)
         self.assertIsNone(self.game.activate_5050(self.game.current_question_token()))
+
+    def test_h4_stale_activation_after_restart_does_not_call_strategy(self):
+        stale_token = self.token
+        self.app.reset_game()
+        self.game.on_show()
+        current_token = self.game.current_question_token()
+        self.assertNotEqual(stale_token, current_token)
+        before = self.game_state()
+
+        context = self.game._lifeline_context
+        with patch.object(context, "use_lifeline", wraps=context.use_lifeline) as select:
+            self.assertIsInstance(self.game.activate_5050(stale_token), str)
+            self.assertEqual(self.game_state(), before)
+            select.assert_not_called()
+
+            self.assertIsNone(self.game.activate_5050(current_token))
+            select.assert_called_once_with([0, 1, 2, 3], 3, True)
+            self.assertEqual(
+                self.game_state(), (*before[:3], False, frozenset({1, 2}), before[5])
+            )
+
+    def test_h4_bounded_controller_sequences(self):
+        # The contract table and prize amounts are independent of strategy output.
+        transitions = {
+            "activate": {"Ready": "Reduced", "Reduced": "Reduced", "Spent": "Spent"},
+            "redraw": {"Ready": "Ready", "Reduced": "Reduced", "Spent": "Spent"},
+            "choose_d": {"Ready": "Ready", "Reduced": "Spent", "Spent": "Spent"},
+            "restart": {"Ready": "Ready", "Reduced": "Ready", "Spent": "Ready"},
+        }
+        availability_and_hidden = {
+            "Ready": (True, frozenset()),
+            "Reduced": (False, frozenset({1, 2})),
+            "Spent": (False, frozenset()),
+        }
+        prizes_by_progress = (0, 10, 50, 100, 500)
+        self.fetch.return_value = [
+            {"text": f"H4 question {index}", "options": list("ABCD"), "correct": 3}
+            for index in range(10)
+        ]
+        original_questions = deepcopy(self.fetch.return_value)
+        player = self.app.player_name
+        context = self.game._lifeline_context
+
+        with patch.object(context, "use_lifeline", wraps=context.use_lifeline) as select:
+            for length in range(5):
+                for trace in product(transitions, repeat=length):
+                    expected_run = self.app.game_run_id + 1
+                    state, index = "Ready", 0
+                    expected_selections, expected_loads = 0, 1
+                    select.reset_mock()
+                    self.fetch.reset_mock()
+                    self.app.reset_game()
+                    self.game.on_show()
+
+                    for step in range(len(trace) + 1):
+                        with self.subTest(trace=trace, step=step):
+                            if step:
+                                action = trace[step - 1]
+                                token = (expected_run, index)
+                                if action == "activate":
+                                    rejection = self.game.activate_5050(token)
+                                    if state == "Ready":
+                                        self.assertIsNone(rejection)
+                                        expected_selections += 1
+                                        select.assert_called_with([0, 1, 2, 3], 3, True)
+                                    else:
+                                        self.assertIsInstance(rejection, str)
+                                elif action == "redraw":
+                                    self.game.on_show()
+                                elif action == "choose_d":
+                                    self.game.choose(3, token)
+                                    index += 1
+                                elif action == "restart":
+                                    self.app.reset_game()
+                                    self.game.on_show()
+                                    expected_run += 1
+                                    expected_loads += 1
+                                    index = 0
+                                state = transitions[action][state]
+
+                            available, hidden = availability_and_hidden[state]
+                            self.assertEqual(
+                                self.game.current_question_token(), (expected_run, index)
+                            )
+                            self.assertEqual(
+                                self.game_state(),
+                                (player, index, prizes_by_progress[index], available,
+                                 hidden, original_questions),
+                            )
+                            self.assertEqual(select.call_count, expected_selections)
+                            self.assertEqual(self.fetch.call_count, expected_loads)
 
     def test_surviving_wrong_slot_still_ends_game_and_loses_winnings(self):
         result = Mock(spec=["set_result", "tkraise"])
