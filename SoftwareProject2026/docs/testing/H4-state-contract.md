@@ -10,7 +10,7 @@
 
 ## H3 evidence
 
-[Release SHA](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393) `d75a1be080acc51f697030d42e19ef9aaaa6b393` matches the checked homework4 HEAD, [candidate acceptance](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393#commitcomment-215172473) and [CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49148733137). The application matches [H2](../evidence/H2.md) at `10c484a`. The [H3 preparation record](../evidence/H3.md) predates publication.
+[Release SHA](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393) `d75a1be080acc51f697030d42e19ef9aaaa6b393` matches the initial homework4 baseline, [candidate acceptance](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393#commitcomment-215172473) and [CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49148733137). The application matches [H2](../evidence/H2.md) at `10c484a`. The [H3 preparation record](../evidence/H3.md) predates publication.
 
 Windows 10.0.26300.0, PowerShell 5.1.26100.10248, CPython 3.14.10 x64, Tk 9.0, SQLite 3.50.4. Separate temporary exports excluded runtime data. Codex proposed the commands and ran the suites. The Architect independently ran them according to the supplied PowerShell transcript. Permanent transcript link pending.
 
@@ -52,7 +52,22 @@ Activation preserves the original question, index and winnings. Use fixture key 
 
 ## Boundaries and assignments
 
-- **Backend.** Run the same table through [LifelineContext](../../MillionaireQuiz_Folder/lifelines/strategies.py) with production and a proposed lookup fake. Call `use_lifeline([0,1,2,3], 3, True)` expecting visible `[3,0]`, false availability and “50/50 lifeline used successfully.” With false availability expect all original slots, false and “50/50 lifeline has already been used.” With index 4 and true expect all slots, true and “Invalid question data.” Compare all three result fields and unchanged input lists. Inject a throwing service separately. The fake proves neither SQLite behaviour, transactions nor real GUI behaviour.
+### Shared strategy test (Backend)
+
+Run each row independently through [LifelineContext](../../MillionaireQuiz_Folder/lifelines/strategies.py) with both `FiftyFiftyStrategy` and the proposed behavioural fake. Call `use_lifeline(slots, correct, available)` with a fresh `slots = [0, 1, 2, 3]`. Assert the input list is unchanged and compare all three returned fields against these fixed expectations.
+
+| correct | available | visible_options (ordered) | lifeline_available | message |
+|---|---|---|---|---|
+| 3 | True | [3, 0] | False | 50/50 lifeline used successfully. |
+| 0 | True | [0, 1] | False | 50/50 lifeline used successfully. |
+| 3 | False | [0, 1, 2, 3] | False | 50/50 lifeline has already been used. |
+| 4 | True | [0, 1, 2, 3] | True | Invalid question data. |
+
+The second success case rejects a fake that always returns `[3, 0]`. Availability is supplied by the caller on each call. The fake cannot verify SQLite, transactions or real Tk interaction.
+
+### Controller tests (GameScreen and App)
+
+- **Backend and Tester.** Run the state table and 341 traces above through `GameScreen` with `App` session state. Check tokens, availability, hidden indices, grading, progression and reset. For D correct, assert one strategy call on success and no additional call on repeat. A stale token, inactive game or invalid question must also bypass selection. Inject a throwing service here, check unchanged state and retry with a working service.
 - **Frontend.** Capture paired H3/H4 views, focus and error feedback at minimum size. Check physical inputs, surviving callbacks, redraw, next question and both restart routes.
 - **Tester.** Run the sequence model, separate edge cases, [H3 regressions](H3-test-design.md) and real SQLite compatibility checks. Record SHA, scaling, inputs, observations and exit codes.
 
