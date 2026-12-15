@@ -13,6 +13,8 @@ jobs:
         working-directory: SoftwareProject2026
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
@@ -33,3 +35,5 @@ jobs:
         run: python -B -c "from main import App; print(App.__name__)"
       - name: Unit tests and temporary SQLite smoke
         run: python -B -m unittest discover -s tests -v
+      - name: H4 SQLite compatibility with the H3 release fixture
+        run: python -B tests/h4_sqlite_compatibility.py ..
