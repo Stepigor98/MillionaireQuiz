@@ -25,6 +25,30 @@ def exercise_lifeline_controller(app, db):
         app.show("GameScreen")
         token = game.current_question_token()
         before = (app.current_index, app.current_win, tuple(question["options"]))
+
+        def check_lifeline_layout():
+            app.geometry("760x550")
+            app.deiconify()
+            app.update()
+            width, height = app.winfo_width(), app.winfo_height()
+            assert (width, height) == (760, 550)
+            rectangles = []
+            for widget in (game.lifeline_btn, game.lifeline_status):
+                assert widget.winfo_ismapped()
+                x = widget.winfo_rootx() - app.winfo_rootx()
+                y = widget.winfo_rooty() - app.winfo_rooty()
+                w, h = widget.winfo_width(), widget.winfo_height()
+                assert w >= widget.winfo_reqwidth()
+                assert h >= widget.winfo_reqheight()
+                assert 0 <= x and x + w <= width
+                assert 0 <= y and y + h <= height
+                rectangles.append((x, y, w, h))
+            bx, by, bw, bh = rectangles[0]
+            sx, sy, sw, _ = rectangles[1]
+            assert sy > by + bh
+            assert bx <= sx + sw / 2 <= bx + bw
+
+        check_lifeline_layout()
         assert str(game.lifeline_btn.cget("state")) == "normal"
 
         invalid_question = {**question, "options": ["A", " A ", "C", "D"]}
@@ -34,6 +58,7 @@ def exercise_lifeline_controller(app, db):
             game.lifeline_btn.invoke()
             strategy.assert_not_called()
         assert game.lifeline_status.cget("text") == "Invalid question data."
+        check_lifeline_layout()
         assert app.lifeline_available and not app.hidden_answer_indices
         assert [button.cget("text") for button in game.answer_buttons] == invalid_question["options"]
         assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
@@ -49,6 +74,7 @@ def exercise_lifeline_controller(app, db):
         assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
         assert [button.cget("text") for button in game.answer_buttons] == question["options"]
         assert "try again" in game.lifeline_status.cget("text").lower()
+        check_lifeline_layout()
         assert (app.current_index, app.current_win, tuple(question["options"])) == before
 
         with patch.object(
@@ -57,6 +83,7 @@ def exercise_lifeline_controller(app, db):
             game.lifeline_btn.invoke()
             assert game.lifeline_btn.cget("text") == "50/50 used"
             assert str(game.lifeline_btn.cget("state")) == "disabled"
+            check_lifeline_layout()
             game.lifeline_btn.invoke()
             game.use_5050(token)
             strategy.assert_called_once_with([0, 1, 2, 3], 3, True)
@@ -166,6 +193,7 @@ def exercise_lifeline_controller(app, db):
         assert not app.lifeline_available and app.hidden_answer_indices == {1, 2}
         assert db.DB_PATH.read_bytes() == database_before
         callback_errors.assert_not_called()
+    print("H4 layout smoke PASS: available / invalid input / retry feedback / used")
     print("H3 Frontend smoke PASS: original slots / surviving wrong answer / menu restart")
     print("Frontend 50/50 UI smoke PASS: validation / error / retry / repeat / progression / replay / cash-out / unchanged SQLite")
 
@@ -176,7 +204,7 @@ def exercise_app():
 
     app = App()
     try:
-        app.withdraw()  # All GUI controls exist; avoid covering the desktop during smoke.
+        app.withdraw()  # General smoke stays hidden; H4 layout checks map the window.
         app.update_idletasks()
         assert set(app.frames) == {
             "MainMenu", "StartGame", "GameScreen", "ResultScreen", "QuestionBank", "QuestionForm", "Statistics"

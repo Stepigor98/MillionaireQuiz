@@ -78,27 +78,43 @@ class GameScreen(tk.Frame):
         bottom = tk.Frame(content)
         bottom.pack()
 
+        lifeline_group = tk.Frame(
+            bottom, bg="#eef4ff", padx=12, pady=10,
+            highlightbackground="#bfd0ec", highlightthickness=1,
+        )
+        lifeline_group.grid(row=0, column=0, padx=(0, 12), sticky="n")
+        lifeline_group.grid_columnconfigure(0, minsize=200)
+        lifeline_group.grid_rowconfigure(1, minsize=56)
+
         self.lifeline_btn = tk.Button(
-            bottom, text="50/50", width=16,
+            lifeline_group, text="50/50", width=16,
+            font=("Arial", 11, "bold"),
+            bg="#1f5fbf", fg="white",
+            activebackground="#184a96", activeforeground="white",
+            disabledforeground="#475569",
+            relief="flat", borderwidth=0, padx=8, pady=7,
+            highlightthickness=2, highlightbackground="#eef4ff",
+            highlightcolor="#0f172a",
             state="disabled", takefocus=False,
         )
-        self.lifeline_btn.grid(row=0, column=0, padx=8)
+        self.lifeline_btn.grid(row=0, column=0, sticky="ew")
+
+        self.lifeline_status = tk.Label(
+            lifeline_group, text="", font=("Arial", 10),
+            bg="#eef4ff", fg="#1e3a5f",
+            wraplength=190, justify="left", anchor="w",
+        )
+        self.lifeline_status.grid(row=1, column=0, sticky="new", pady=(8, 0))
 
         self.take_btn = tk.Button(
             bottom, text="Take money", width=16, command=self.take_money,
         )
-        self.take_btn.grid(row=0, column=1, padx=8)
+        self.take_btn.grid(row=0, column=1, padx=8, pady=(11, 0), sticky="n")
 
         tk.Button(
             bottom, text="Menu", width=16,
             command=lambda: self.app.show("MainMenu"),
-        ).grid(row=0, column=2, padx=8)
-
-        self.lifeline_status = tk.Label(
-            content, text="", font=("Arial", 10),
-            wraplength=660, justify="center",
-        )
-        self.lifeline_status.pack(pady=(10, 0))
+        ).grid(row=0, column=2, padx=8, pady=(11, 0), sticky="n")
 
     def on_show(self) -> None:
         if self._loaded_run_id != self.app.game_run_id:
@@ -177,7 +193,7 @@ class GameScreen(tk.Frame):
     def use_5050(self, question_token: tuple[int, int] | None) -> None:
         feedback = self.activate_5050(question_token)
         if feedback is not None:
-            self.lifeline_status.config(text=feedback)
+            self.lifeline_status.config(text=feedback, fg="#9b1c1c")
             return
         self.render_question()
 
@@ -234,10 +250,12 @@ class GameScreen(tk.Frame):
             text="50/50" if available else "50/50 used",
             state="normal" if available else "disabled",
             takefocus=available,
+            bg="#1f5fbf" if available else "#dbe3ee",
         )
         self.lifeline_status.config(
             text=("50/50 available (once per game)." if available
                   else "50/50 used for this game."),
+            fg="#1e3a5f" if available else "#475569",
         )
 
 

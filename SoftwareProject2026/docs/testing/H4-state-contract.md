@@ -74,3 +74,28 @@ The second success case rejects a fake that always returns `[3, 0]`. Availabilit
 **Old fixture.** Export the exact H3 SHA above. Before imports set `MILLIONAIRE_DB_PATH` to a new temporary file, touch it and run H3 [db.init_db()](../../MillionaireQuiz_Folder/data/db.py). Clear seeded questions only in that disposable file. Use H3 `add_question` for 3 easy, 3 medium, 3 hard and 1 expert, text `H4 <level> <zero-based ordinal>`, options A/B/C/D, correct 3, category Synthetic. Close and retain this H3 fixture. Give H4 a separate copy. Expect unchanged schema and rows after init and use, and ten mapped questions in level order from `fetch_game_questions()`. Compare sets within each randomized level. No migration is needed because styling changes no stored fields or formats.
 
 **Negative case.** Remove the sole expert row only in a disposable copy. Snapshot after removal. Fetch must raise `ValueError` for insufficient questions without modifying the file. The H3 Codex probe observed this error and unchanged bytes in its temporary database after the positive check. H4 compatibility remains to be verified.
+
+## Frontend verification
+
+Runner: Arturs Vitols / FrostyPaw.
+Before: clean `e22bf2d87211523a73518e05a5f86b4a47945235`, with application code matching H3 `v0.2`. After: the same base with the Frontend changes.
+Environment: Windows, Python 3.13.17, Tcl/Tk 8.6.15, SQLite 3.50.4; scaling 1.3333, client area 760 × 550.
+
+For [Issue #7](https://github.com/Stepigor98/MillionaireQuiz/issues/7), the standard button and centred status were replaced with a padded group containing a bold blue available button, a grey disabled used button and feedback directly below it. Error feedback is red and wraps inside the group. Text and enabled state identify availability alongside colour.
+
+| Check | Expected and observed | Exit |
+| --- | --- | --- |
+| Unit suite after the change | All 20 tests passed, including production/fake contracts and bounded controller sequences | `H4_UNIT_EXIT=0` |
+| Real Tk smoke | All four PASS markers appeared. The new checks verified complete visibility and status placement in available, invalid-input, failure-feedback and used states; H2/H3 regressions also passed | `H4_GUI_EXIT=0` |
+| Manual before | Available, controlled error and used views captured; temporary database unchanged | `H4_BEFORE_EXIT=0` |
+| Manual after | The same views were readable at the same size and scale. Mouse and Tab/Space activation worked; Shift+Tab moved focus back. Temporary database unchanged | `H4_AFTER_EXIT=0` |
+
+Reproduction from the repository root: `py -B -m unittest discover -s SoftwareProject2026/tests -v` and `py -B SoftwareProject2026/tests/gui_smoke.py`.
+
+The manual fixture used player H4 and ten temporary SQLite questions: 3 easy, 3 medium, 3 hard and 1 expert, with A/B/C/D and D correct. A one-shot strategy exception checked error/retry feedback. The original A/D slots survived successful activation, and both visible runs ended without callback exceptions. Before/after screenshots were supplied by the runner; the temporary launcher can be shared separately for reproduction.
+
+The [accepted Backend Review](https://github.com/Stepigor98/MillionaireQuiz/commit/e22bf2d87211523a73518e05a5f86b4a47945235#commitcomment-215419258) records the separate two-test shared-contract run and full 20-test run at the Backend base, both exit 0.
+
+Codex prepared the UI/test patch and launcher; the runner applied the patch and personally executed the automated and visible checks. The change is ready for independent Tester review.
+
+No schema or stored format changed, so no migration is introduced. Tracked database hashes also remained unchanged. Real H3-fixture compatibility and its negative case remain Tester checks. Branch coverage was not recalculated; this Python 3.13 run does not establish a fresh Python 3.14 setup or full accessibility compliance.
