@@ -1,0 +1,61 @@
+# H4 · 50/50 button and status
+
+## Proposed Issue #7 addendum
+
+[Stepigor98's report](https://github.com/Stepigor98/MillionaireQuiz/issues/7#issue-7033471013) records a proxy rating of 5/5 for ease of use on [v0.2](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v0.2). Prioritize one request, visual styling and spacing of the desktop 50/50 button and its status. Preserve the familiar interaction. Team agreement on the following comparison is pending.
+
+- **Before.** At 760 × 550 expect a standard Tk button and an Arial 10 status below the action row. Both fit in the measured H3 run. The report describes a visual preference and supplies no clipping defect.
+- **After.** Compare available and used views on the same display, scaling, player and fixture. Record the visible styling and spacing changes. A reviewer should identify the status as belonging to 50/50 and tell which state permits use from text and enabled state without relying on colour. Check full text, focus indicator, no overlap or clipping, including retry feedback. Use mouse in one game and Tab then Space in another. Both must produce the same transitions below.
+- **Scope.** Keep [H1 AC1–8](../requirements/feature_5050_lifeline.md#acceptance-criteria) and [ADR-001](../architecture/ADR-001-5050.md). Exclude other screens, new lifelines, selection changes, scoring changes and persistence of game state.
+
+## H3 evidence
+
+[Release SHA](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393) `d75a1be080acc51f697030d42e19ef9aaaa6b393` matches the checked homework4 HEAD, [candidate acceptance](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393#commitcomment-215172473) and [CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49148733137). The application matches [H2](../evidence/H2.md) at `10c484a`. The [H3 preparation record](../evidence/H3.md) predates publication.
+
+Windows 10.0.26300.0, PowerShell 5.1.26100.10248, CPython 3.14.10 x64, Tk 9.0, SQLite 3.50.4. Separate temporary exports excluded runtime data. Codex proposed the commands and ran the suites. The Architect independently ran them according to the supplied PowerShell transcript. Permanent transcript link pending.
+
+| From exported application root | Expected | Codex | Architect |
+|---|---|---|---|
+| `python -B -m unittest discover -s tests -v` | 16 pass | 16, 0.064 s, exit 0 | 16, 0.069 s, exit 0 |
+| `python -B tests/gui_smoke.py` | Three PASS markers | Three, exit 0 | Three, exit 0 |
+| Exported sample SHA-256 before and after suites | Equal | Equal | Equal |
+
+The Architect also ran discovery with `-p test_baseline.py -k` separately for `test_success_and_repeat_keep_original_slots_and_game_data` and `test_selection_failure_preserves_state_and_allows_retry`. Each passed once, exit 0.
+
+**Architect's manual H3 check.** The Architect confirmed that Tab reached 50/50 and Space activated it. Three supplied screenshots match the expected Ready → Reduced → Spent sequence for player H4. On question 1 (`H4 easy 2`), A/B/C/D and “50/50 available (once per game).” changed to A and D in their original slots, with B and C blank, “50/50 used” disabled and winnings still €0. Question 2 (`H4 easy 1`) showed all four labels, €10 and “50/50 used for this game.”
+
+The Architect also confirmed that a mouse click activated 50/50 and starting a new game restored availability. After closing the app, the Architect reported the expected `DATABASE_UNCHANGED: True` and `APP_EXIT=0`. The byte comparison covered the temporary synthetic database before and after the session.
+
+The status is centred under the whole action row while the button sits on the left. This supports grouping them more clearly while preserving keyboard access. The captures show both labels in full. The manual script requested 760 × 550. The actual window dimensions were not reported for this run. Screenshot links, H4 visual acceptance and peer review remain open.
+
+**Codex-only Tk probe.** With the fixture below, player H4 and Tk scaling 1.3333, call `update()` before and after `lifeline_btn.invoke()`. At 760 × 550 the mapped button occupied (181,350), 122 × 26 in both states. The status moved from (283,386), 193 × 22 to (303,386), 153 × 22. The gap was 10 px. The button changed from normal “50/50” to disabled “50/50 used”. A and D survived. Database bytes matched after closing. Probe exit 0. Geometry alone cannot establish readability.
+
+## GameScreen state contract
+
+[GameScreen](../../MillionaireQuiz_Folder/screens/game_screen.py) reads session fields from [App](../../MillionaireQuiz_Folder/app.py). An active token pairs run ID and question index. Ready has four enabled slots and an available lifeline. Reduced has two hidden wrong slots and a spent lifeline. Spent has four enabled slots and a spent lifeline. Inactive has no valid token. Availability never returns within a run.
+
+| Operation and precondition | Transition and observable result |
+|---|---|
+| Start after reset and successful load | New run → Ready, index and winnings zero, empty hidden set, available status |
+| Activate Ready with current token and valid question | Ready → Reduced, clear and disable exactly two wrong buttons, preserve slot positions and callbacks, show used status |
+| Repeat in Reduced or Spent | Remain unchanged, no strategy call. Disabled invoke does nothing. Direct activation returns a rejection and the wrapper may display it |
+| Activate while inactive or with stale token | Reject before selection, preserve current run and slots |
+| Invalid labels or selection failure in Ready | Stay Ready with four enabled answers and error feedback. Restore valid input or service and retry successfully |
+| Redraw same question | Preserve state and hidden indices, display current availability |
+| Choose hidden slot | Ignore. No grading or navigation |
+| Choose correct survivor before last question | Advance once, award scheduled prize, restore four slots. Reduced → Spent, Spent → Spent, Ready → Ready |
+| Wrong survivor, final answer, eligible cash-out or Menu | Inactive. Preserve normal grading and payout rules. Play again or Menu → Start with a new run restores Ready |
+
+Activation preserves the original question, index and winnings. Use fixture key D (index 3) and independently expect visible slots 0 and 3, hidden 1 and 2. Compare snapshots and widget text, state and grid positions after each step. Never derive expectations from the strategy output.
+
+**Sequence budget.** From fresh Ready enumerate every word of length 0–4 over activate, redraw, choose known D, restart (341 traces including empty). Check every prefix against the table. Four steps cover use → redraw → advance → repeat. Ten questions prevent accidental completion. Test inactive, stale, hidden, failure/retry, loss, cash-out and completion separately.
+
+## Boundaries and assignments
+
+- **Backend.** Run the same table through [LifelineContext](../../MillionaireQuiz_Folder/lifelines/strategies.py) with production and a proposed lookup fake. Call `use_lifeline([0,1,2,3], 3, True)` expecting visible `[3,0]`, false availability and “50/50 lifeline used successfully.” With false availability expect all original slots, false and “50/50 lifeline has already been used.” With index 4 and true expect all slots, true and “Invalid question data.” Compare all three result fields and unchanged input lists. Inject a throwing service separately. The fake proves neither SQLite behaviour, transactions nor real GUI behaviour.
+- **Frontend.** Capture paired H3/H4 views, focus and error feedback at minimum size. Check physical inputs, surviving callbacks, redraw, next question and both restart routes.
+- **Tester.** Run the sequence model, separate edge cases, [H3 regressions](H3-test-design.md) and real SQLite compatibility checks. Record SHA, scaling, inputs, observations and exit codes.
+
+**Old fixture.** Export the exact H3 SHA above. Before imports set `MILLIONAIRE_DB_PATH` to a new temporary file, touch it and run H3 [db.init_db()](../../MillionaireQuiz_Folder/data/db.py). Clear seeded questions only in that disposable file. Use H3 `add_question` for 3 easy, 3 medium, 3 hard and 1 expert, text `H4 <level> <zero-based ordinal>`, options A/B/C/D, correct 3, category Synthetic. Close and retain this H3 fixture. Give H4 a separate copy. Expect unchanged schema and rows after init and use, and ten mapped questions in level order from `fetch_game_questions()`. Compare sets within each randomized level. No migration is needed because styling changes no stored fields or formats.
+
+**Negative case.** Remove the sole expert row only in a disposable copy. Snapshot after removal. Fetch must raise `ValueError` for insufficient questions without modifying the file. The H3 Codex probe observed this error and unchanged bytes in its temporary database after the positive check. H4 compatibility remains to be verified.
