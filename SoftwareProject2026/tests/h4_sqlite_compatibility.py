@@ -10,7 +10,9 @@ import tempfile
 import zipfile
 from collections import Counter
 from contextlib import closing
+from copy import deepcopy
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 H3_SHA = "d75a1be080acc51f697030d42e19ef9aaaa6b393"
 DATA_DIR = "SoftwareProject2026/MillionaireQuiz_Folder/data"
@@ -131,6 +133,70 @@ def check_h4(temp, fixture):
     print("H4 negative state PASS: 9 rows; failed read left schema, rows and bytes unchanged")
 
 
+def check_h5_trust(temp, fixture):
+    """Check that an invalid stored question cannot spend the lifeline."""
+    from app import App
+    from data import db
+    from lifelines.strategies import FiftyFiftyStrategy, LifelineContext
+    from screens.game_screen import GameScreen
+
+    trust_db = temp / "h5-trust.db"
+    original_bytes = fixture.read_bytes()
+    shutil.copyfile(fixture, trust_db)
+    title = "H4 easy 0"
+    invalid_options = ["A", " A ", "C", "D"]
+    context = LifelineContext(FiftyFiftyStrategy())
+
+    with patch.object(db, "DB_PATH", trust_db):
+        [stored] = db.list_questions(keyword=title, level="easy", category="Synthetic")
+        question_id = stored["id"]
+        db.update_question(question_id, title, invalid_options, 3, "easy", "Synthetic")
+        before_db = snapshot(trust_db)
+        before_bytes = trust_db.read_bytes()
+
+        app = App.__new__(App)
+        app.game_run_id = 0
+        app.reset_game()
+        game = GameScreen.__new__(GameScreen)
+        game.app = app
+        game._loaded_run_id = None
+        game._lifeline_context = context
+        game.render_question = Mock()
+        game.on_show()
+        index = next(i for i, question in enumerate(game.game_questions) if question["text"] == title)
+        app.current_index = index
+        token = game.current_question_token()
+        questions_before = deepcopy(game.game_questions)
+        assert game.game_questions[index]["options"] == invalid_options
+        assert token is not None
+
+        with patch.object(context, "use_lifeline", wraps=context.use_lifeline) as select:
+            assert game.activate_5050(token) == "Invalid question data."
+            select.assert_not_called()
+            assert app.lifeline_available and not app.hidden_answer_indices
+            assert game.current_question_token() == token and app.current_win == 0
+            assert game.game_questions == questions_before
+            assert snapshot(trust_db) == before_db and trust_db.read_bytes() == before_bytes
+
+            db.update_question(question_id, title, OPTIONS, 3, "easy", "Synthetic")
+            corrected = db.get_question_by_id(question_id)
+            assert corrected is not None and corrected["options"] == OPTIONS
+            game.game_questions[index] = corrected
+            valid_db = snapshot(trust_db)
+            valid_bytes = trust_db.read_bytes()
+            valid_questions = deepcopy(game.game_questions)
+
+            assert game.activate_5050(token) is None
+            select.assert_called_once_with([0, 1, 2, 3], 3, True)
+            assert not app.lifeline_available and app.hidden_answer_indices == {1, 2}
+            assert game.current_question_token() == token and app.current_win == 0
+            assert game.game_questions == valid_questions
+            assert snapshot(trust_db) == valid_db and trust_db.read_bytes() == valid_bytes
+
+    assert fixture.read_bytes() == original_bytes
+    print("H5 trust PASS: stored duplicate rejected, corrected retry accepted, SQLite unchanged by activation")
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python -B tests/h4_sqlite_compatibility.py <git-repository>")
@@ -139,5 +205,6 @@ if __name__ == "__main__":
         fixture = temp / "h3-original.db"
         create_h3_fixture(Path(sys.argv[1]).resolve(), temp, fixture)
         check_h4(temp, fixture)
+        check_h5_trust(temp, fixture)
     assert not temp.exists()
     print("H4 fixture cleanup PASS")

@@ -119,12 +119,94 @@ $launch | & $py -I -B - $lab
 
 Timebox two minutes. Start Game → enter Demo → Start. Click 50/50, try again, then D. Check A/D, spent state and next question as above. Menu → Start Game → Demo → Start. Tab to 50/50, check visible focus, press Space twice. Expect the same single elimination, readable grouped status and no unintended answer or score change. Close normally (expected exit 0). Record scaling, focus, text, survivors and actual exit. Stop and capture divergence.
 
-## Recovery rehearsal plan | pending authorization
+## Recovery plan for the release candidate
 
 1. Use a separate fresh MQ-H5 lab and verified H5 export. Run `Export-QuizSource $h3 H3` from the setup above. Record both Git SHAs, archive SHA-256 via Get-FileHash, interpreter versions and resolved adapter paths. Before each import set MILLIONAIRE_DB_PATH in a fresh child process to an absolute, dedicated lab file. Assert db.DB_PATH matches. Never open runtime data, reuse a destination or start on an absent restore target.
 2. Create a nonempty synthetic source as in the launcher. Close writers. Before app initialization capture read-only SQLite integrity_check (ok), user_version, sqlite_master DDL, table_info(questions), sqlite_sequence and every ordered row including IDs. Require 10 unique IDs, easy/medium/hard/expert counts 3/3/3/1, A–D, index 3 and Synthetic. Compare against each version's independently initialized synthetic schema. Empty targets can silently seed. Stop on drift or unknown compatibility. For incompatible schemas isolate a separately validated H3 store and retain H5 data for return.
 3. **Code rollback.** On isolated compatible copies run H5 → H3 → same H5 in separate processes, closing each before changing source. Use each export's main.py with its assigned copy. Check actual imported version/path, ten playable questions, single 50/50, D advances and replay resets after loss. Expect H3 styling during fallback and grouped H4 feedback on return. Compare snapshots after each run. Code rollback cannot repair data.
 4. **Separate restore.** From a new closed synthetic H5 source use sqlite3.Connection.backup to an exclusively created backup, close and verify it. Reopen backup read-only and use backup again into a different exclusively created restore file. Compare both to the source snapshot before launch. Run H5 against restore only, repeat app checks and compare all snapshots again. Preserve source and backup. On any mismatch, lock, bad integrity, wrong version or nonzero exit stop, retain evidence and withhold release.
+
+## Backend trust and recovery commands
+
+Run these commands from `SoftwareProject2026` on Windows with Python 3.14
+and a desktop session. The trust check reuses the historical runner's disposable
+H4 fixture. A legacy SQLite row containing `["A", " A ", "C", "D"]` with
+correct index 3 is loaded through the real adapter. The controller rejects it
+before selection, preserves the question, progress, winnings, availability
+and hidden slots, and leaves the SQLite snapshot and bytes intact. A deliberate
+correction of the disposable row permits a retry on the same token. The correct
+D and the wrong A survive in their original slots. This control covers
+lifeline activation on stored questions.
+
+```powershell
+$repo = git rev-parse --show-toplevel
+git rev-parse HEAD
+py -3.14 -I -B tests/h4_sqlite_compatibility.py $repo
+if ($LASTEXITCODE -ne 0) { throw 'Compatibility or trust check failed' }
+```
+
+Expect exit 0, the historical compatibility markers, `H5 trust PASS` and
+fixture cleanup. The disposable fixture is created by the H3 release adapter
+and copied before any test modifications.
+
+For release rehearsal, use the full, agreed H5 release candidate SHA. For
+the Backend preview, the accepted H4 checkpoint is
+`ce2a8cd9e6b45f1dcfc8787aaa8d8a49f4f0aae2`. The fallback is H3 tag
+`v0.2`, pinned to `d75a1be080acc51f697030d42e19ef9aaaa6b393`.
+
+```powershell
+$candidate = Read-Host 'Full agreed SHA for this restore run'
+py -3.14 -I -B tests/h5_recovery.py restore --revision $candidate
+if ($LASTEXITCODE -ne 0) { throw 'Fresh-target restore failed' }
+```
+
+The runner creates a new named lab in the system temporary directory. It
+writes `source-manifest.json` before backup with the artifact and source
+hashes, ordered IDs and rows, difficulty counts, SQLite version, schema,
+integrity result and sequence. It uses SQLite backup to create
+`backup/backup.db` and then to restore the read-only backup into the
+previously absent `restored/target.db`. Expect `Backup PASS`, an app smoke
+from the restored database and `Restore PASS`. Check the manifest against the
+output. Keep the synthetic source and backup in the lab for the duration of
+the review. The runner compares all three snapshots and their file hashes
+after the app closes.
+
+```powershell
+$candidate = Read-Host 'Full agreed SHA for this rollback run'
+py -3.14 -I -B tests/h5_recovery.py rollback --revision $candidate
+if ($LASTEXITCODE -ne 0) { throw 'Rollback or return failed' }
+```
+
+This command exports two source ZIPs and checks each embedded commit ID,
+archive and requirements hash, and extracted files. Each artifact has an
+independently seeded store and a recorded Python/SQLite version. The runner
+checks schema and sample records before the first launch, then opens and
+closes the current version, the classic H3 version and the same current
+version in separate processes. Expect grouped, classic, grouped controls
+and three app smoke results, followed by `Rollback PASS`. Before import
+every process binds its own `MILLIONAIRE_DB_PATH` and checks the imported
+adapter and SQLite pathname. Inspect `artifact.json` and
+`rollback-manifest.json` for the from/to/return commits and lab paths.
+Stop on a nonzero exit, invalid path, incompatible schema, integrity failure,
+or changed store. The smoke invokes real Tk widgets programmatically.
+Physical input and the independent release checks are recorded by Tester.
+
+### Backend rehearsal results
+
+Windows 11 build 26300, CPython 3.14.10, Tcl/Tk 9.0, SQLite 3.50.4.
+The test tools were exercised on the Backend working diff based on `a22048c`.
+
+| Check | Expected and observed | Exit |
+| --- | --- | --- |
+| H3/H4 suite and stored-question trust check | 20 unit tests and four GUI smoke markers. Historical 10-row input passed, a missing expert question was rejected, and an invalid stored label was rejected before a successful corrected retry. Game state and SQLite snapshots matched the assertions. | 0 each |
+| Restore of the `a22048c` application export | Ten rows with IDs 48–57 matched the source manifest. Integrity check returned `ok`. The restored database supported 50/50, progression and replay. The source and backup hashes matched before and after the restore. | 0 |
+| Existing restore target | The target was rejected with `FileExistsError`. The original target bytes were preserved. | 0 for the assertion |
+| Rollback preview | `ce2a8cd → d75a1be → ce2a8cd`. The three application processes exercised grouped, classic and grouped controls. Both SQLite stores matched their recorded snapshots after all stages. | 0 |
+
+The restore backup SHA-256 was
+`9f6c7721b0ed08937888afa2ea676fc3e6f94b84fad97392b7f6f41d33b39673`.
+These are Backend rehearsal results. Tester repeats both recovery procedures
+independently against the final H5 release candidate.
 
 ## Architect's personal reproduction
 
