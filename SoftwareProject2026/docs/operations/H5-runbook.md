@@ -14,7 +14,7 @@ Git root contains [Desktop checks](../../../.github/workflows/desktop-checks.yml
 
 **H4 handoff complete.** The [assessed checkpoint](https://github.com/Stepigor98/MillionaireQuiz/commit/ce2a8cd9e6b45f1dcfc8787aaa8d8a49f4f0aae2) descends from [H1](../evidence/H1.md) 69b32c1, [H2](../evidence/H2.md) 10c484a, [H3](../evidence/H3.md) d75a1be and H4 frontend ae3fe57. The [Architect Accepted Review](https://github.com/Stepigor98/MillionaireQuiz/commit/ce2a8cd9e6b45f1dcfc8787aaa8d8a49f4f0aae2#commitcomment-215637009), [Final Tester Review](https://github.com/Stepigor98/MillionaireQuiz/commit/ce2a8cd9e6b45f1dcfc8787aaa8d8a49f4f0aae2#commitcomment-215660994) and [successful CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49884958506) close the SQLite finding. See [final verification](../evidence/H4.md#final-verification) for scope and limits.
 
-**H5 baseline.** [41baa15e758fb483eb9ad67ff9051b9fae1252b3](https://github.com/Stepigor98/MillionaireQuiz/commit/41baa15e758fb483eb9ad67ff9051b9fae1252b3) adds only H4.md evidence to ce2a8cd. Local homework4, origin/homework4 and homework5 matched at inspection. [Baseline CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49899369380) passed on homework4. For release, pin the actual H5 candidate in the block below, repeat verification on its export and require successful CI for that candidate, personal desktop evidence and a human release decision.
+**H5 baseline.** [41baa15e758fb483eb9ad67ff9051b9fae1252b3](https://github.com/Stepigor98/MillionaireQuiz/commit/41baa15e758fb483eb9ad67ff9051b9fae1252b3) adds only H4.md evidence to ce2a8cd. [Baseline CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49899369380) passed on homework4. For release, supply the agreed H5 candidate SHA at runtime, repeat verification on its export and require successful CI for that candidate, personal desktop evidence and a human release decision.
 
 **Fallback.** GitHub release and tag metadata confirm [v0.2 — H3 Early Release](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v0.2) and tag v0.1.0 both point to d75a1be080acc51f697030d42e19ef9aaaa6b393. Only v0.1.0 was present locally. Export the full pinned H3 SHA below. H2 and H3 application trees match.
 
@@ -32,12 +32,21 @@ Run [gui_smoke.py](../../tests/gui_smoke.py), especially `exercise_lifeline_cont
 
 From Git root in Windows PowerShell with Python 3.14, Git and an interactive desktop, run the entire block. Use a new lab each time. The archive includes the committed sample for first-launch tests and excludes local_data. Tests manage disposable targets. Stop on any missing prerequisite, wrong source/path, unexpected write or failed gate. Inspect individual exit lines even if the shell succeeds.
 
+Paste the block below, then run `. $checks -ReviewSha (Read-Host 'Full agreed review SHA')`. Enter the 40-character commit ID from the review request independently of local HEAD. The leading dot keeps the lab variables and export function available for the next steps. The H4 baseline is an ancestry check only.
+
 ```powershell
+$checks = {
+param([Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ReviewSha)
 $ErrorActionPreference = 'Stop'
 $repo = (git rev-parse --show-toplevel)
-$sha = '41baa15e758fb483eb9ad67ff9051b9fae1252b3'
+$h4 = '41baa15e758fb483eb9ad67ff9051b9fae1252b3'
 $h3 = 'd75a1be080acc51f697030d42e19ef9aaaa6b393'
-if ((git branch --show-current) -ne 'homework5' -or (git rev-parse HEAD) -ne $sha -or (git merge-base $h3 HEAD) -ne $h3) { throw 'Wrong source' }
+if ((git branch --show-current) -cne 'homework5' -or (git rev-parse HEAD) -ne $ReviewSha) { throw 'Wrong source' }
+git merge-base --is-ancestor $h4 $ReviewSha
+if ($LASTEXITCODE) { throw 'Cannot verify H4 ancestry' }
+git merge-base --is-ancestor $h3 $h4
+if ($LASTEXITCODE) { throw 'Cannot verify H3 ancestry' }
+"Source PASS: homework5 $ReviewSha (H4 base $h4)"
 $lab = Join-Path ([IO.Path]::GetTempPath()) "MQ-H5-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $lab | Select-Object FullName
 function Export-QuizSource($rev,$name) {
@@ -46,7 +55,7 @@ function Export-QuizSource($rev,$name) {
     if ($LASTEXITCODE) { throw 'Archive failed' }
     Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $lab $name)
 }
-Export-QuizSource $sha H5
+Export-QuizSource $ReviewSha H5
 python -I -B -m venv --without-pip "$lab\venv"
 if ($LASTEXITCODE) { throw 'venv failed' }
 $py = "$lab\venv\Scripts\python.exe"
@@ -64,6 +73,7 @@ try {
         "GUI $i exit $LASTEXITCODE"
     }
 } finally { Pop-Location }
+}
 ```
 
 **Codex observations only.** Windows 11 build 26300, PowerShell 5.1.26100.10248, CPython 3.14.10 AMD64, Tcl/Tk 9.0, SQLite 3.50.4. Lab MQ-H5-eb1f3026-d782-43d1-baf1-cf136e430af7. At ce2a8cd all expectations below matched.
