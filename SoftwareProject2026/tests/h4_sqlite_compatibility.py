@@ -22,10 +22,18 @@ MISSING_EXPERT = (
 )
 
 PRODUCE_H3_FIXTURE = """
+import sys
 from pathlib import Path
+
+expected = Path(sys.argv[1])
+sys.path.insert(0, str(expected.parent.parent))
 from data import db
 
-assert db.__file__ and Path(db.__file__).resolve() == Path.cwd() / 'data/db.py'
+print("Expected H3 adapter:", expected, flush=True)
+print("Imported H3 adapter:", db.__file__, flush=True)
+# Windows can use short and long paths for the same temporary directory.
+if not db.__file__ or not expected.samefile(db.__file__):
+    raise RuntimeError("Imported adapter differs from the H3 export")
 db.DB_PATH.touch(exist_ok=False)
 db.init_db()
 for question in db.list_questions():
@@ -45,10 +53,11 @@ def create_h3_fixture(repo, temp, fixture):
     with zipfile.ZipFile(io.BytesIO(archive)) as source:
         source.extractall(temp)
 
+    adapter = temp / DATA_DIR / "db.py"
     subprocess.run(
-        [sys.executable, "-B", "-c", PRODUCE_H3_FIXTURE],
-        cwd=temp / DATA_DIR.rsplit("/", 1)[0],
-        env={**os.environ, "MILLIONAIRE_DB_PATH": str(fixture), "PYTHONPATH": ""},
+        [sys.executable, "-I", "-B", "-c", PRODUCE_H3_FIXTURE, str(adapter)],
+        cwd=adapter.parent.parent,
+        env={**os.environ, "MILLIONAIRE_DB_PATH": str(fixture)},
         check=True,
     )
     print(f"H3 fixture created with release adapter {H3_SHA}: 10 synthetic rows",
