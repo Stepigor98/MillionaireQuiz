@@ -10,6 +10,34 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "MillionaireQuiz_Folder"))
 
 
+def assert_focus_cycle(app, screen_name, required=(), excluded=()):
+    """Check real Tk forward and backward traversal within the visible page."""
+    app.update()
+    screen = app.frames[screen_name]
+    current = str(app)
+    cycle = []
+    for _ in range(100):
+        current = str(app.tk.call("tk_focusNext", current))
+        if current in cycle:
+            break
+        assert current.startswith(str(screen) + "."), (
+            f"Tab reached a covered screen while {screen_name} was active: {current}"
+        )
+        cycle.append(current)
+    else:
+        raise AssertionError("Tab traversal did not close its cycle")
+    assert cycle
+    for widget in required:
+        assert str(widget) in cycle
+    for widget in excluded:
+        assert str(widget) not in cycle
+    for index, widget in enumerate(cycle):
+        assert str(app.tk.call("tk_focusPrev", widget)) == cycle[index - 1]
+    for page in app.frames.values():
+        assert bool(page.winfo_ismapped()) == (page is screen)
+    return cycle
+
+
 def exercise_lifeline_controller(app, db):
     db.add_question("Controller smoke question", ["A", "B", "C", "D"], 3, "easy", "Smoke")
     question_id = db.list_questions("Controller smoke question")[0]["id"]
@@ -50,6 +78,8 @@ def exercise_lifeline_controller(app, db):
 
         check_lifeline_layout()
         assert str(game.lifeline_btn.cget("state")) == "normal"
+        cycle = assert_focus_cycle(app, "GameScreen", [*game.answer_buttons, game.lifeline_btn])
+        assert cycle[0] == str(game.answer_buttons[0])
 
         invalid_question = {**question, "options": ["A", " A ", "C", "D"]}
         questions[0] = invalid_question
@@ -84,6 +114,10 @@ def exercise_lifeline_controller(app, db):
             assert game.lifeline_btn.cget("text") == "50/50 used"
             assert str(game.lifeline_btn.cget("state")) == "disabled"
             check_lifeline_layout()
+            assert_focus_cycle(
+                app, "GameScreen", [game.answer_buttons[0], game.answer_buttons[3]],
+                [game.lifeline_btn, game.answer_buttons[1], game.answer_buttons[2]],
+            )
             game.lifeline_btn.invoke()
             game.use_5050(token)
             strategy.assert_called_once_with([0, 1, 2, 3], 3, True)
@@ -104,12 +138,15 @@ def exercise_lifeline_controller(app, db):
         assert [button.cget("text") for button in game.answer_buttons] == questions[1]["options"]
         assert all(str(button.cget("state")) == "normal" for button in game.answer_buttons)
         assert str(game.lifeline_btn.cget("state")) == "disabled"
+        assert_focus_cycle(app, "GameScreen", game.answer_buttons, [game.lifeline_btn])
 
         wrong_slot = (questions[1]["correct"] + 1) % 4
         game.answer_buttons[wrong_slot].invoke()
         assert not app.game_active
 
+        assert_focus_cycle(app, "ResultScreen")
         app.frames["ResultScreen"].play_again()
+        assert_focus_cycle(app, "StartGame")
         start = app.frames["StartGame"]
         start.name_var.set("Frontend smoke")
         start.start()
@@ -180,8 +217,11 @@ def exercise_lifeline_controller(app, db):
         fetches_before = fetch.call_count
         click_label(game, "Menu")
         assert not app.game_active
+        assert_focus_cycle(app, "MainMenu")
         click_label(app.frames["MainMenu"], "Start Game")
+        assert_focus_cycle(app, "StartGame")
         click_label(start, "Start")
+        assert_focus_cycle(app, "GameScreen", [*game.answer_buttons, game.lifeline_btn])
         assert fetch.call_count == fetches_before + 1
         assert game.current_question_token() != used_token
         assert app.lifeline_available and not app.hidden_answer_indices
@@ -193,6 +233,7 @@ def exercise_lifeline_controller(app, db):
         assert not app.lifeline_available and app.hidden_answer_indices == {1, 2}
         assert db.DB_PATH.read_bytes() == database_before
         callback_errors.assert_not_called()
+    print("H5 focus smoke PASS: current-screen Tab / Shift+Tab / disabled slots / restart")
     print("H4 layout smoke PASS: available / invalid input / retry feedback / used")
     print("H3 Frontend smoke PASS: original slots / surviving wrong answer / menu restart")
     print("Frontend 50/50 UI smoke PASS: validation / error / retry / repeat / progression / replay / cash-out / unchanged SQLite")

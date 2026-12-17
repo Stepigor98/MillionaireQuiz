@@ -416,7 +416,7 @@ class LifelineControllerTests(unittest.TestCase):
                             self.assertEqual(self.fetch.call_count, expected_loads)
 
     def test_surviving_wrong_slot_still_ends_game_and_loses_winnings(self):
-        result = Mock(spec=["set_result", "tkraise"])
+        result = Mock(spec=["set_result", "grid", "grid_remove", "tkraise"])
         self.app.frames = {"ResultScreen": result}
         self.assertIsNone(self.game.activate_5050(self.token))
         # The ADR's deterministic rule keeps original slot A alongside correct D.
@@ -430,7 +430,7 @@ class LifelineControllerTests(unittest.TestCase):
         self.assertEqual(result.set_result.call_args.args[0], "Game over")
 
     def test_finished_game_rejects_first_activation_before_selecting_slots(self):
-        result = Mock(spec=["set_result", "tkraise"])
+        result = Mock(spec=["set_result", "grid", "grid_remove", "tkraise"])
         self.app.frames = {"ResultScreen": result}
         self.game.choose(0, self.token)  # Lose by selecting A while D is correct.
         result.set_result.assert_called_once()
@@ -444,7 +444,7 @@ class LifelineControllerTests(unittest.TestCase):
         self.assertEqual(self.game_state(), before)
 
     def test_leaving_game_rejects_late_activation_and_answer(self):
-        self.app.frames = {"MainMenu": Mock(spec=["tkraise"])}
+        self.app.frames = {"MainMenu": Mock(spec=["grid", "grid_remove", "tkraise"])}
         self.app.show("MainMenu")
         self.assertIsNone(self.game.current_question_token())
         before = self.game_state()

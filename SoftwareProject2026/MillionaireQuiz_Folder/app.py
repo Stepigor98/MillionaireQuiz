@@ -71,6 +71,11 @@ class App(tk.Tk):
         frame = self.frames[name]
         if name != "GameScreen":
             self.game_active = False
+        # Unmap covered pages so Tab only visits the displayed screen.
+        for page in self.frames.values():
+            if page is not frame:
+                page.grid_remove()
+        frame.grid()
         frame.tkraise()
         on_show = getattr(frame, "on_show", None)
         if callable(on_show):

@@ -1,7 +1,9 @@
-# Millionaire Quiz — H3 release notes (draft)
+# Millionaire Quiz — H5 release candidate
 
 Millionaire Quiz is a desktop game built using **Python, Tkinter, and SQLite**.
-The proposed tag is `v0.2`. The release SHA, final CI and publication are pending.
+The H5 candidate requires independent review, exact-SHA CI and recovery checks
+before publication. The release tag and URL will be recorded after acceptance.
+See the [operations runbook](docs/operations/H5-runbook.md).
 
 ## Inherited from Part I
 
@@ -23,9 +25,18 @@ button stays disabled as **50/50 used**. Play again or start a new game
 from the menu to reset it. Invalid input or selection failure leaves an
 unused lifeline available for retry. The session state stays in memory.
 
+## H4 and H5 changes
+
+- H4 groups the 50/50 button and feedback, with distinct available, used and retry states at 760 × 550.
+- H5 adds stored-question trust checks and executable, isolated SQLite restore and application rollback procedures.
+- H5 fixes inherited keyboard traversal through covered pages: switching screens now unmaps the inactive pages. Tab and Shift+Tab remain on the displayed screen; answer positions, grading and lifeline rules are preserved.
+- No schema or dependency changes are introduced. The desktop uses the Python standard library; the optional Streamlit demo remains outside this release scope.
+
+[Frontend verification](docs/operations/H5-runbook.md#frontend-verification-and-release-inputs) records 20 passing unit tests, five successful fresh GUI processes and physical keyboard checks after the fix on Python 3.13.17. These local results do not replace the Python 3.14 release-target checks. Tester must repeat recovery on the final candidate.
+
 ## H3 verification and limits
 
-H3 adds regression tests and evidence. The application matches the H2
+H3 added regression tests and evidence. Its application matched the H2
 checkpoint. On the [reviewed revision](docs/evidence/H3.md), 16 unit tests
 and three Tkinter smoke sections passed. New checks cover missing fields,
 case-sensitive labels and whitespace, failed selection, original answer
@@ -101,7 +112,9 @@ and **Statistics** are also available. The tracked fixture is
 checkpoint. Use the override to protect both files. The tests create their
 own temporary copies and use synthetic CRUD rows.
 
-## H3 checks
+<a id="h3-checks"></a>
+
+## Desktop checks
 
 Run these headless checks from `SoftwareProject2026`. They match the
 Windows CI checks. The compilation check writes no bytecode.
@@ -129,7 +142,7 @@ python -B -m unittest discover -s tests -v
 "UNIT_EXIT=$LASTEXITCODE"
 ```
 
-Expect compilation, import and the unit suite to exit 0. The database
+Expect compilation, import and all 20 unit tests to exit 0. The database
 tests cover fixture integrity, ordered question selection, CRUD,
 repeat initialization, a missing difficulty and temporary-file cleanup.
 The lifeline tests cover input validation, original slots, repeat use,
@@ -145,8 +158,11 @@ python -B tests/gui_smoke.py
 "GUI_EXIT=$LASTEXITCODE"
 ```
 
-Expect `H3 Frontend smoke PASS`, `Frontend 50/50 UI smoke PASS` and
-`GUI smoke PASS` with exit 0, including cleanup. Headless checks
+Expect `H5 focus smoke PASS`, `H4 layout smoke PASS`, `H3 Frontend smoke PASS`,
+`Frontend 50/50 UI smoke PASS` and `GUI smoke PASS` with exit 0, including cleanup.
+The focus regression checks both traversal directions, disabled slots and restart.
+Historical SQLite and recovery commands need the original Git checkout; see the
+[runbook](docs/operations/H5-runbook.md#backend-trust-and-recovery-commands). Headless checks
 cover compilation, import and unit behavior. GUI startup, widget behavior,
 layout and keyboard interaction require a display. See
 [H2 evidence and handoff](docs/evidence/H2.md) for recorded results.

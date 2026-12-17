@@ -6,7 +6,7 @@ Preserve the [H1 criteria](../requirements/feature_5050_lifeline.md#acceptance-c
 
 1. Establish provenance, inspect configuration and reproduce the Windows checks below.
 2. Require the journey objective, invalid-input rejection, desktop exploration and exact-candidate CI. Attach output, review links and human decision.
-3. Before release, identify immutable H5 source and a compatible fallback. At the authorized H5 exercise, demonstrate rollback, return and independent fresh-target restore. Close only with versions, paths, before/after data checks, app outcomes and release evidence. All publication and recovery drills remain pending.
+3. Before release, identify immutable H5 source and a compatible fallback. At the authorized H5 exercise, demonstrate rollback, return and independent fresh-target restore. Close only with versions, paths, before/after data checks, app outcomes and release evidence. Release publication and independent recovery on the final H5 candidate remain pending.
 
 ## Provenance and gate
 
@@ -18,7 +18,7 @@ Git root contains [Desktop checks](../../../.github/workflows/desktop-checks.yml
 
 **Fallback.** GitHub release and tag metadata confirm [v0.2 — H3 Early Release](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v0.2) and tag v0.1.0 both point to d75a1be080acc51f697030d42e19ef9aaaa6b393. Only v0.1.0 was present locally. Export the full pinned H3 SHA below. H2 and H3 application trees match.
 
-Manual review of `git diff v0.1.0 HEAD` at this start found unchanged [requirements](../../requirements.txt) (unpinned optional Streamlit demo, excluded). Desktop uses stdlib. Windows CI retains checkout@v4, setup-python@v5, Python 3.14 and contents read. Full history now supplies the historical object and CI adds the compatibility runner. Moving major refs, windows-latest and patch versions limit reproducibility. No dependency scanner or advisory coverage claimed. Only [GameScreen](../../MillionaireQuiz_Folder/screens/game_screen.py) changed in production, grouping and styling the control and feedback. Adapter, strategy and schema code stayed identical.
+Manual review of `git diff v0.1.0 HEAD` at this start found unchanged [requirements](../../requirements.txt) (unpinned optional Streamlit demo, excluded). Desktop uses stdlib. Windows CI retains checkout@v4, setup-python@v5, Python 3.14 and contents read. Full history now supplies the historical object and CI adds the compatibility runner. Moving major refs, windows-latest and patch versions limit reproducibility. No dependency scanner or advisory coverage claimed. At H5 planning, only [GameScreen](../../MillionaireQuiz_Folder/screens/game_screen.py) had changed in production since H3, grouping and styling the control and feedback. Adapter, strategy and schema code stayed identical.
 
 ## One executable journey and objective
 
@@ -224,3 +224,51 @@ Source: user-supplied PowerShell transcript, no public transcript link supplied.
 ### Review scope
 
 The [accepted H4 review](https://github.com/Stepigor98/MillionaireQuiz/commit/ce2a8cd9e6b45f1dcfc8787aaa8d8a49f4f0aae2#commitcomment-215637009) covers the adapter identity fix. The architect observed identical paths. Codex separately probed the guard with a hard-link alias and a distinct file. The alias reached the write boundary and the distinct file was rejected before creation. For H5, record a separate review of another contributor's H5 work with its diff, risk, independent check and decision when available.
+
+## Frontend verification and release inputs
+
+Runner: Arturs Vitols / FrostyPaw, 17 December 2026. Windows 11 build 26300, Python 3.13.17, Tcl/Tk 8.6.15, SQLite 3.50.4; 760 × 550, scaling 1.3333. Release target: Python 3.14.
+
+Base: `e7a080f11adb40192c08e9679822744dfa14ebac` plus the focus fix. The [Accepted Backend Review](https://github.com/Stepigor98/MillionaireQuiz/commit/e7a080f11adb40192c08e9679822744dfa14ebac#commitcomment-215825930) records the personal trust/restore/rollback reproduction before this fix; Tester repeats recovery on the final candidate.
+
+Journey: `python -I -B tests/gui_smoke.py`, temporary SQLite and synthetic A/B/C/D with D correct. The objective remains five fresh processes, no retries, 100% completion; each requires exit 0 and the four retained PASS prefixes.
+
+| Check | Expected and observed | Exit |
+| --- | --- | --- |
+| Initial five-process run on clean `e7a080f` | 5/5, 100%; all retained prefixes; no stderr. | 0/0/0/0/0 |
+| Exploration: 94.66 s of planned 120 s; follow-ups 43.53 s | Lifeline behavior passed, but the operator counted 37 Tab presses before visible answer focus. | 0 on initial closure |
+| Codex regression check in isolated exports | New assertion failed with `Tab reached a covered screen` on old code and passed after the fix. | 1 before / 0 after |
+| Post-fix personal unit suite | `python -I -B -m unittest discover -s tests -v`: all 20 passed. | 0 |
+| Post-fix personal indicator | 5/5, 100%; no retries or stderr; retained prefixes and H5 focus marker in every run. | 0/0/0/0/0 |
+| Post-fix physical recheck, 33.58 s | First Tab reached A, Space activated 50/50 once, and Menu restart preserved usable navigation. No callback errors. | 0 |
+
+The inherited `App.show` kept covered pages mapped. The five-line fix unmaps inactive pages and restores the selected page. GUI regression checks Tab/Shift+Tab, disabled slots and restart; controller mocks gained the Tk methods without changing their state assertions.
+
+Local receipts retain both versions, source hashes and logs. Fixed run `20261217-191744-6d73de44` and manual run `manual-20261217-191834-b0ab8782` identify working diff SHA-256 `ce96da9388c4d0a2cd22e5ab2c6df888551cca1eb8d841e4bc2afda9d39342ff`. Sources, both protected databases and temporary gameplay data stayed unchanged during their checks.
+
+Codex prepared the patch and checks. Arturs applied it, reran the commands, verified physical input and retained the small fix. The exploration exposed a gap in the otherwise passing journey. This local sample does not establish an SLA, load capacity, fresh Python 3.14 setup or full accessibility.
+
+### Desktop operation and artifact identity
+
+Follow [README setup](../../README.md#setup) and [disposable start](../../README.md#start-with-disposable-data). Bind an absolute new `MILLIONAIRE_DB_PATH` before import; start `MillionaireQuiz_Folder/main.py`. Stop with Exit or window close, require exit 0, and close writers before backup. Use the checks above; unexpected errors or writes stop release.
+
+After committing all release inputs, run from the Git root with the agreed candidate SHA:
+
+```powershell
+$releaseSha = (Read-Host 'Full agreed H5 candidate SHA').Trim().ToLowerInvariant()
+if ($releaseSha -notmatch '^[0-9a-f]{40}$' -or (git branch --show-current) -ne 'homework5' -or (git rev-parse HEAD) -ne $releaseSha) { throw 'Wrong candidate' }
+if (git status --porcelain) { throw 'Candidate checkout must be clean' }
+$packageDir = Join-Path ([IO.Path]::GetTempPath()) ('MQ-H5-release-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $packageDir | Out-Null
+$releaseZip = Join-Path $packageDir 'MillionaireQuiz-H5.zip'
+git archive --format=zip --output=$releaseZip $releaseSha -- SoftwareProject2026 .github ':(exclude)SoftwareProject2026/MillionaireQuiz_Folder/local_data/**' ':(exclude,glob)SoftwareProject2026/**/__pycache__/**'
+if ($LASTEXITCODE) { throw 'Artifact export failed' }
+python -I -B -c "import sys,zipfile; archive=zipfile.ZipFile(sys.argv[1]); assert archive.comment.decode('ascii')==sys.argv[2]; print('Artifact identity PASS:',sys.argv[2])" $releaseZip $releaseSha
+if ($LASTEXITCODE) { throw 'Artifact identity failed' }
+Get-FileHash -LiteralPath $releaseZip -Algorithm SHA256
+Expand-Archive -LiteralPath $releaseZip -DestinationPath (Join-Path $packageDir 'unpacked')
+```
+
+Record SHA, ZIP hash and runtime versions; follow README from `unpacked/SoftwareProject2026` with new disposable data. The ZIP includes the fixture, README, tests, CI and runbook, excluding local_data and bytecode. Schema, dependencies and configuration are unchanged; optional Streamlit is excluded. H3 fallback lacks the focus fix.
+
+Require **exact-candidate CI success**, GUI/focus and personal desktop checks, plus independent rollback/return and fresh restore. [H3 sensitivity](../evidence/H3.md#personal-sensitivity-reproduction) recorded clean 0 / isolated mutant 1 / clean repeat 0: a failed check blocks release. No new bad PR was created. Later stages complete H5 issue/PR-or-agreed-review links, readiness and actual tag/release URLs; publication is pending.
