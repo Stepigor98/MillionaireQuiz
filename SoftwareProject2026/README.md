@@ -3,7 +3,7 @@
 Millionaire Quiz is a desktop game built using **Python, Tkinter, and SQLite**.
 [v1.0](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v1.0) is the published previous release.
 The homework6 branch proposes v1.1 with the Issue #8 CI action update and desktop handover.
-Independent handover, retirement and release publication remain pending.
+[Issue #8](https://github.com/Stepigor98/MillionaireQuiz/issues/8) moves checkout and setup-python to Node 24. Desktop code and SQLite storage are unchanged. [Independent handover and retirement](docs/evidence/H6.md#tester--independent-handover-and-retirement) passed in a disposable lab. Final CI, User 4 verification and publication remain pending.
 See the [current H6 operations instructions](docs/operations/H5-runbook.md#h6-handover--proposed-v11).
 
 ## Inherited from Part I

@@ -2,7 +2,7 @@
 
 ## H6 handover — proposed v1.1
 
-[v1.0](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v1.0) is the published previous version at `815d5deca7b2ce060a785e1182d194771c9af6af`. The H6 candidate includes the [Issue #8](https://github.com/Stepigor98/MillionaireQuiz/issues/8) patch `1dff56e9ecac01dbeb31c819f8d81a7ac84bb30f`: checkout v7.0.1 and setup-python v7.1.0 declare Node.js 24. Windows, Python 3.14, read-only permissions, full history and existing CI steps stay unchanged. H6 release publication, independent handover and retirement remain pending. The H5 sections below are historical records.
+[v1.0](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v1.0) is the published previous version at `815d5deca7b2ce060a785e1182d194771c9af6af`. The H6 candidate includes the [Issue #8](https://github.com/Stepigor98/MillionaireQuiz/issues/8) patch `1dff56e9ecac01dbeb31c819f8d81a7ac84bb30f`: checkout v7.0.1 and setup-python v7.1.0 declare Node.js 24. Windows, Python 3.14, read-only permissions, full history and existing CI steps stay unchanged. [Independent handover and retirement](../evidence/H6.md#tester--independent-handover-and-retirement) were accepted for the disposable lab. Publication remains pending. The H5 sections below are historical records.
 
 ### Frontend verification
 
@@ -56,7 +56,7 @@ $h6Lab = (Resolve-Path (Read-Host 'Absolute Lab path printed by prepare')).Path
 
 With a legacy launcher, use `py -3.14` instead of `pymanager exec -3.14` only after verifying it selects 3.14. No pip dependencies are needed for desktop. The tool checks the old digest, embedded commit IDs, unchanged application/test inputs, and records the candidate ZIP hash and extracted file hashes in `handover.json`. Exports include README, tests, CI and runbook, excluding local data/caches. It prepares targets only; it performs no retirement.
 
-From the fresh candidate export compile/import and run the retained checks:
+Run check_h6_workflow.py in the full clone only. The ZIP lacks Git history. From the fresh candidate export compile/import and run the retained checks:
 
 ```powershell
 Push-Location (Join-Path $h6Lab 'MQ6-NEW/SoftwareProject2026')
@@ -106,7 +106,18 @@ This checks preserved OLD sources, both original data snapshots, backups, archiv
 
 Adapter, schema, absolute DB override, SQLite 3.50.4 and the closed-store backup procedure are unchanged; reuse the [independently executed H5 rollback/restore evidence](../evidence/H5.md#independent-recovery-by-igors-stepanenko-stepigor98). Python 3.14.11/Tk 9.0.5 were checked on both exports. This is no new recovery execution. Repeat affected restore/rollback steps if storage, SQLite engine, backup or path assumptions change.
 
-Proposed v1.1 notes: update the two CI action runtimes to Node.js 24; preserve desktop behavior and packaging; provide reproducible handover and isolated retirement instructions. Publication awaits independent Tester/Architect review and final exact-SHA CI. Known limits: closed synthetic SQLite only, no concurrent-write or large-dataset verification, full accessibility and optional Streamlit excluded. Five runs provide no population reliability estimate.
+Proposed v1.1 notes: update the two CI action runtimes to Node.js 24; preserve desktop behavior and packaging; provide reproducible handover and isolated retirement instructions. Publication awaits the final checks below. Known limits: closed synthetic SQLite only, no concurrent-write or large-dataset verification, full accessibility and optional Streamlit excluded. Five runs provide no population reliability estimate.
+
+Reuse the [H5 recovery commands](#backend-trust-and-recovery-commands) for an isolated rehearsal. H5 returned from H3 to the same H5 version with separate stores. Restore used a closed synthetic source, a separate backup and a previously absent target. Compare integrity, ordered rows and hashes, then verify progression and replay. Stop on mismatch. H6 preserved copies alone do not prove a new restore. For a failed H6 deployment, stop NEW and use the verified v1.0 archive with separate disposable data.
+
+### Proposed v1.1 release checklist
+
+- [x] [Scope, regressions and independent reviews](../evidence/H6.md) checked through Tester evidence. Only the disposable OLD entry point was disabled.
+- [ ] After manual commit, record the full SHA separately. Review the final diff and confirm only the intended documentation changed since 9cbecd05.
+- [ ] Verify [exact-SHA CI](../evidence/H6.md#verify-published-ci), including runner compatibility, all required steps and zero targeted warnings.
+- [ ] In a fresh full clone with v1.0 available, use the artifact procedure above with the final SHA and actual operator name. Record the new ZIP hash and embedded SHA. Exclude local_data and bytecode. Never reuse the earlier handover hash for a new build.
+- [ ] User 4 independently verifies that ZIP, launch, regression and error checks, GUI, data preservation and rollback instructions. Record their decision and evidence URL. Stop on any failure or missing result.
+- [ ] Owner checks tag and release availability again, then publishes only the verified artifact after acceptance. Verify the downloaded digest and tag target against the recorded values.
 
 ## Issue draft — Verify desktop 50/50 and rehearse recovery
 
