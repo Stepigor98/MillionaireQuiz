@@ -12,10 +12,10 @@ jobs:
       run:
         working-directory: SoftwareProject2026
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.14'
       - name: Report runtime and compile sources
