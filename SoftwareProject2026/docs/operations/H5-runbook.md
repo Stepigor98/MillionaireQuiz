@@ -1,4 +1,112 @@
-# H5 desktop operations | Issue draft and rehearsal
+# Desktop operations | H5 history and H6 handover
+
+## H6 handover — proposed v1.1
+
+[v1.0](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v1.0) is the published previous version at `815d5deca7b2ce060a785e1182d194771c9af6af`. The H6 candidate includes the [Issue #8](https://github.com/Stepigor98/MillionaireQuiz/issues/8) patch `1dff56e9ecac01dbeb31c819f8d81a7ac84bb30f`: checkout v7.0.1 and setup-python v7.1.0 declare Node.js 24. Windows, Python 3.14, read-only permissions, full history and existing CI steps stay unchanged. H6 release publication, independent handover and retirement remain pending. The H5 sections below are historical records.
+
+### Frontend verification
+
+Runner: Arturs Vitols / FrostyPaw, 18 December 2026. Windows 11 build 26300, CPython 3.14.11 x64, actual Tcl/Tk 9.0.5, SQLite 3.50.4, client 760 × 550, scaling 1.3333. The [Accepted Backend Review](https://github.com/Stepigor98/MillionaireQuiz/commit/1dff56e9ecac01dbeb31c819f8d81a7ac84bb30f#commitcomment-216076293) records the configuration check and three rejected temporary configurations (expected exit 1).
+
+Published v1.0 ZIP SHA-256: `14cf6edf28d31cc00f5b8c4e41715567099a05c29fd011e350c2fbc6c0c0e3b6`. Its ZIP comment identifies the release commit. The H6 export uses the same exclusions: local_data and Python bytecode. Application files, sample DB, requirements and retained tests matched byte for byte.
+
+| Personal check | Expected and observed | Exit |
+| --- | --- | --- |
+| Both version exports | Compile/import, 20 unit tests and historical SQLite compatibility passed for each version. The ten-row read and rejected nine-row read preserved storage; stored duplicate rejected, corrected retry accepted. | 0 each |
+| H5 journey indicator | 5/5 fresh GUI processes per version, no retries, 100%; the four retained markers plus H5 focus appeared in every process. H4 layout/error/retry checks passed. | 0 each |
+| Same-input comparison | H6-SYNTHETIC-10, IDs 48–57, easy/medium/hard/expert counts 3/3/3/1, A/B/C/D, key D. Production fetch returned all records; the paired UI journey fixed their order. Original slots, repeat prevention, progression, replay and EUR 100 results matched. | 0 |
+| Physical mouse/keyboard | Operator confirmed all five steps for OLD and the NEW repeat: first Tab to A, both traversal directions, Space and mouse activation, blocked reuse, next question, Menu/replay reset, EUR 100 and visible feedback. No callback errors; both stores unchanged. | 0 each |
+
+Both synthetic stores retained SHA-256 `52ec10d785406cc57f823c1fe30015742602440be9dcf6b98ca014fcd4ff2978`, identical ordered rows, schema and integrity_check ok. Both original checkout DB hashes and the published ZIP stayed unchanged. Retained receipt IDs: comparison `desktop-20261218-194949Z-5f40f4ed`; OLD physical `manual-20261218-195355Z-b149d868`; NEW physical repeat `manual-20261218-195724Z-a27d828b`. The earlier NEW closure is superseded by the repeat.
+
+Codex prepared the helpers and retrieved CI evidence; Arturs ran the commands and supplied the physical observations. Arturs accepts preserving the existing desktop behavior and proceeding to independent Tester handover. [Backend CI attempt 1](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/50366720128) succeeded on 1dff56e: runner 2.338.2, Python 3.14.11, required steps successful, complete log including setup/post had zero Node.js 20 matches, annotations empty. Resolved action SHAs: checkout `3d3c42e5aac5ba805825da76410c181273ba90b1`, setup-python `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`. Require a fresh exact-SHA CI result after committing handover inputs.
+
+### Clean checkout, setup and artifact
+
+Use your own GitHub account. The repository owner Stepigor98 grants access when needed; verify that [repository](https://github.com/Stepigor98/MillionaireQuiz), [Actions](https://github.com/Stepigor98/MillionaireQuiz/actions) and [Releases](https://github.com/Stepigor98/MillionaireQuiz/releases) are readable. Route maintenance requests through Issue #8: Architect PavelsSemjonovs coordinates scope, C0mply owns the CI change, FrostyPaw supplies desktop instructions, and Stepigor98 performs independent Tester checks. Do not copy credentials into the handoff.
+
+Tester performs the following Git commands manually in a new directory. Keep full history for the historical fixture. Enter the agreed full H6 candidate SHA supplied by Frontend.
+
+```powershell
+git clone --branch homework6 https://github.com/Stepigor98/MillionaireQuiz.git MillionaireQuiz-H6-check
+if ($LASTEXITCODE) { throw 'Clone failed' }
+Set-Location MillionaireQuiz-H6-check
+$h6Sha = (Read-Host 'Full agreed H6 candidate SHA').Trim()
+git switch --detach $h6Sha
+if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $h6Sha -or (git status --porcelain)) { throw 'Wrong or dirty candidate' }
+$h6Repo = (Get-Location).Path
+$h6Env = Join-Path $env:TEMP ('MQ-H6-env-' + [guid]::NewGuid())
+pymanager exec -3.14 -I -B -m venv --without-pip $h6Env
+if ($LASTEXITCODE) { throw 'Python setup failed' }
+$h6Py = Join-Path $h6Env 'Scripts/python.exe'
+& $h6Py -I -B -c "import sys,sqlite3,tkinter; assert sys.version_info[:2]==(3,14); print(sys.version,sqlite3.sqlite_version,tkinter.TkVersion)"
+if ($LASTEXITCODE) { throw 'Runtime check failed' }
+& $h6Py -I -B SoftwareProject2026/tests/check_h6_workflow.py
+if ($LASTEXITCODE) { throw 'Maintenance configuration check failed' }
+
+$h6Input = Join-Path $env:TEMP ('MQ-H6-input-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $h6Input | Out-Null
+$h6OldZip = Join-Path $h6Input 'MillionaireQuiz-H5.zip'
+Invoke-WebRequest -Uri 'https://github.com/Stepigor98/MillionaireQuiz/releases/download/v1.0/MillionaireQuiz-H5.zip' -OutFile $h6OldZip
+$h6Tool = Join-Path $h6Repo 'SoftwareProject2026/tests/h6_handover.py'
+& $h6Py -I -B $h6Tool prepare --repo $h6Repo --revision $h6Sha --old-zip $h6OldZip --runner 'Igors Stepanenko / Stepigor98'
+if ($LASTEXITCODE) { throw 'Artifact preparation failed' }
+$h6Lab = (Resolve-Path (Read-Host 'Absolute Lab path printed by prepare')).Path
+```
+
+With a legacy launcher, use `py -3.14` instead of `pymanager exec -3.14` only after verifying it selects 3.14. No pip dependencies are needed for desktop. The tool checks the old digest, embedded commit IDs, unchanged application/test inputs, and records the candidate ZIP hash and extracted file hashes in `handover.json`. Exports include README, tests, CI and runbook, excluding local data/caches. It prepares targets only; it performs no retirement.
+
+From the fresh candidate export compile/import and run the retained checks:
+
+```powershell
+Push-Location (Join-Path $h6Lab 'MQ6-NEW/SoftwareProject2026')
+try {
+    & $h6Py -I -B -c "from pathlib import Path; import sys; [compile(p.read_bytes(), str(p), 'exec') for p in Path('.').rglob('*.py')]; sys.path.insert(0, 'MillionaireQuiz_Folder'); from main import App; print('Compile/import PASS:', App.__name__)"
+    if ($LASTEXITCODE) { throw 'Compile/import failure' }
+    & $h6Py -I -B -m unittest discover -s tests -v
+    if ($LASTEXITCODE) { throw 'Unit failure' }
+    & $h6Py -I -B tests/h4_sqlite_compatibility.py $h6Repo
+    if ($LASTEXITCODE) { throw 'Compatibility failure' }
+    foreach ($attempt in 1..5) {
+        & $h6Py -I -B tests/gui_smoke.py
+        if ($LASTEXITCODE) { throw 'GUI failure' }
+    }
+} finally { Pop-Location }
+```
+
+Require 20 unit passes, the preserved error/trust results and all five GUI markers in each of five processes. Use [H6 CI inspection](../evidence/H6.md#verify-published-ci) on the final candidate/attempt; a green badge alone does not establish warning removal.
+
+### Two targets and safe retirement plan
+
+`MQ6-OLD` is published v1.0 and `MQ6-NEW` is the candidate. Their absolute `Launch.ps1` paths and PIDs are recorded on launch. Each child binds its own absolute `data/OLD.db` or `data/NEW.db` before importing the adapter. Both stores, their preserved copies and the seed remain outside both code directories. H6-SYNTHETIC-10 retains IDs 48–57. Record the new lab's seed digest; both stores and their preserved copies must match it. The Frontend digest above identifies its own verified lab.
+
+```powershell
+$oldLauncher = Join-Path $h6Lab 'MQ6-OLD/Launch.ps1'
+$newLauncher = Join-Path $h6Lab 'MQ6-NEW/Launch.ps1'
+& $oldLauncher
+if ($LASTEXITCODE) { throw 'OLD launch failed' }
+& $newLauncher
+if ($LASTEXITCODE) { throw 'NEW launch failed' }
+& $h6Py -I -B $h6Tool check --lab $h6Lab
+if ($LASTEXITCODE) { throw 'Handover state changed' }
+```
+
+In each window use Start Game, enter a test name and Start. Verify first Tab to A, Tab/Shift+Tab on the active page, Space/mouse 50/50 retaining A/D, blocked repeat, D advancing with four choices and spent lifeline, Menu/replay reset and three D answers followed by EUR 100 cash-out. Inspect readability at 760 × 550 and close normally. The checks compare closed-file snapshots; GUI smoke is separate from physical input.
+
+**Tester only, after independently accepting NEW:** close both recorded application processes and preserve the lab. Confirm `$h6Lab` is the newly prepared disposable lab, the parent of `MQ6-OLD`; stop if `OLD.disabled` exists. Rename only that code directory to `OLD.disabled`. Retry the identical original `$oldLauncher` command and record path-not-found, failed start and no new OLD process. Do not count this expected failure as a release failure. Relaunch `$newLauncher`, repeat its journey and run:
+
+```powershell
+& $h6Py -I -B $h6Tool check --lab $h6Lab --old-disabled
+if ($LASTEXITCODE) { throw 'Retirement verification failed' }
+```
+
+This checks preserved OLD sources, both original data snapshots, backups, archives and the v1.0 tag while requiring the original OLD path to be absent. Record commands, times, PIDs, hashes and outcomes in H6 evidence. No retirement is claimed by this Frontend entry. On failure retain evidence; reverse the rename only if the original OLD path is vacant. Keep archives, history and all data.
+
+### Recovery assumptions and release notes draft
+
+Adapter, schema, absolute DB override, SQLite 3.50.4 and the closed-store backup procedure are unchanged; reuse the [independently executed H5 rollback/restore evidence](../evidence/H5.md#independent-recovery-by-igors-stepanenko-stepigor98). Python 3.14.11/Tk 9.0.5 were checked on both exports. This is no new recovery execution. Repeat affected restore/rollback steps if storage, SQLite engine, backup or path assumptions change.
+
+Proposed v1.1 notes: update the two CI action runtimes to Node.js 24; preserve desktop behavior and packaging; provide reproducible handover and isolated retirement instructions. Publication awaits independent Tester/Architect review and final exact-SHA CI. Known limits: closed synthetic SQLite only, no concurrent-write or large-dataset verification, full accessibility and optional Streamlit excluded. Five runs provide no population reliability estimate.
 
 ## Issue draft — Verify desktop 50/50 and rehearse recovery
 

@@ -1,9 +1,10 @@
-# Millionaire Quiz — H5 release candidate
+# Millionaire Quiz — H6 maintenance candidate
 
 Millionaire Quiz is a desktop game built using **Python, Tkinter, and SQLite**.
-The H5 candidate requires independent review, exact-SHA CI and recovery checks
-before publication. The release tag and URL will be recorded after acceptance.
-See the [operations runbook](docs/operations/H5-runbook.md).
+[v1.0](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v1.0) is the published previous release.
+The homework6 branch proposes v1.1 with the Issue #8 CI action update and desktop handover.
+Independent handover, retirement and release publication remain pending.
+See the [current H6 operations instructions](docs/operations/H5-runbook.md#h6-handover--proposed-v11).
 
 ## Inherited from Part I
 
@@ -32,7 +33,7 @@ unused lifeline available for retry. The session state stays in memory.
 - H5 fixes inherited keyboard traversal through covered pages: switching screens now unmaps the inactive pages. Tab and Shift+Tab remain on the displayed screen; answer positions, grading and lifeline rules are preserved.
 - No schema or dependency changes are introduced. The desktop uses the Python standard library; the optional Streamlit demo remains outside this release scope.
 
-[Frontend verification](docs/operations/H5-runbook.md#frontend-verification-and-release-inputs) records 20 passing unit tests, five successful fresh GUI processes and physical keyboard checks after the fix on Python 3.13.17. These local results do not replace the Python 3.14 release-target checks. Tester must repeat recovery on the final candidate.
+The [published H5 evidence](docs/evidence/H5.md) records independent Python 3.14 release and recovery checks. [H6 Frontend verification](docs/operations/H5-runbook.md#frontend-verification) compares v1.0 with the maintenance patch: 20 unit passes and 5/5 GUI processes per version, matching synthetic results and separate physical input checks. Tester independently verifies the final handover candidate.
 
 ## H3 verification and limits
 
@@ -51,22 +52,21 @@ exception unverified. See [H3 evidence](docs/evidence/H3.md) for scope.
 
 ## Setup
 
-Use CPython 3.14 with its standard-library `tkinter` and `sqlite3` modules.
-The H3 setup check ran with 64-bit Python 3.14.10, Tkinter reporting Tcl/Tk
-9.0/9.0, and SQLite 3.50.4. The Tcl/Tk values describe the reported
-major/minor versions. A GUI run needs the Tcl/Tk runtime files and a
-graphical session. On Linux, install the matching Tkinter OS package if
-needed (for example, `python3-tk` for the system Python on Debian/Ubuntu).
+Use CPython 3.14 with its standard-library tkinter and sqlite3 modules.
+H6 was checked on Windows 11 with Python 3.14.11 x64, actual Tcl/Tk 9.0.5
+and SQLite 3.50.4. A GUI run needs the Tcl/Tk runtime files and a graphical
+session. On Linux, install the matching Tkinter OS package if needed.
 
 The desktop application and checks require zero third-party Python packages.
 From the Git checkout root in a fresh PowerShell session, use a temporary
-environment. Keep this session open for the commands below. If the launcher
-is unavailable, replace `py -3.14` with `python` after verifying version 3.14.
+environment. Keep this session open for the commands below. These commands use
+Python Install Manager. With a legacy launcher, use `py -3.14` instead of
+`pymanager exec -3.14` only after verifying that it selects Python 3.14.
 
 ```powershell
 Set-Location SoftwareProject2026
 $venv = Join-Path $env:TEMP ('quiz-env-' + [guid]::NewGuid())
-py -3.14 -B -m venv --without-pip $venv
+pymanager exec -3.14 -B -m venv --without-pip $venv
 if ($LASTEXITCODE -ne 0) { throw 'Environment setup failed' }
 $env:Path = (Join-Path $venv 'Scripts') + ';' + $env:Path
 python -B -c "import sys; assert sys.prefix != sys.base_prefix and sys.version_info[:2] == (3, 14); print(sys.executable)"
