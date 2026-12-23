@@ -1,8 +1,8 @@
 # H4 · 50/50 button and status
 
-## Proposed Issue #7 addendum
+## Issue #7 acceptance criteria
 
-[Stepigor98's report](https://github.com/Stepigor98/MillionaireQuiz/issues/7#issue-7033471013) records a proxy rating of 5/5 for ease of use on [v0.2](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v0.2). Prioritize one request, visual styling and spacing of the desktop 50/50 button and its status. Preserve the familiar interaction. Team agreement on the following comparison is pending.
+[Stepigor98's report](https://github.com/Stepigor98/MillionaireQuiz/issues/7#issue-7033471013) records a proxy rating of 5/5 for ease of use on [v0.2](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v0.2). H4 groups the desktop 50/50 button with its status and preserves the existing interaction. The criteria below guided the [before and after comparison](#frontend-verification). See the [architecture decision and H5 handoff](#architecture-decision-and-h5-handoff) for the outcome.
 
 - **Before.** At 760 × 550 expect a standard Tk button and an Arial 10 status below the action row. Both fit in the measured H3 run. The report describes a visual preference and supplies no clipping defect.
 - **After.** Compare available and used views on the same display, scaling, player and fixture. Record the visible styling and spacing changes. A reviewer should identify the status as belonging to 50/50 and tell which state permits use from text and enabled state without relying on colour. Check full text, focus indicator, no overlap or clipping, including retry feedback. Use mouse in one game and Tab then Space in another. Both must produce the same transitions below.
@@ -12,7 +12,7 @@
 
 [Release SHA](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393) `d75a1be080acc51f697030d42e19ef9aaaa6b393` matches the initial homework4 baseline, [candidate acceptance](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393#commitcomment-215172473) and [CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49148733137). The application matches [H2](../evidence/H2.md) at `10c484a`. The [H3 preparation record](../evidence/H3.md) predates publication.
 
-Windows 10.0.26300.0, PowerShell 5.1.26100.10248, CPython 3.14.10 x64, Tk 9.0, SQLite 3.50.4. Separate temporary exports excluded runtime data. Codex proposed the commands and ran the suites. The Architect independently ran them according to the supplied PowerShell transcript. Permanent transcript link pending.
+Windows 10.0.26300.0, PowerShell 5.1.26100.10248, CPython 3.14.10 x64, Tk 9.0, SQLite 3.50.4. Separate temporary exports excluded runtime data. Codex proposed the commands and ran the suites. The Architect independently ran them according to the supplied PowerShell transcript. The table summarizes that transcript. No public copy is linked.
 
 | From exported application root | Expected | Codex | Architect |
 |---|---|---|---|
@@ -26,7 +26,7 @@ The Architect also ran discovery with `-p test_baseline.py -k` separately for `t
 
 The Architect also confirmed that a mouse click activated 50/50 and starting a new game restored availability. After closing the app, the Architect reported the expected `DATABASE_UNCHANGED: True` and `APP_EXIT=0`. The byte comparison covered the temporary synthetic database before and after the session.
 
-The status is centred under the whole action row while the button sits on the left. This supports grouping them more clearly while preserving keyboard access. The captures show both labels in full. The manual script requested 760 × 550. The actual window dimensions were not reported for this run. Screenshot links, H4 visual acceptance and peer review remain open.
+The status is centred under the whole action row while the button sits on the left. This supports grouping them more clearly while preserving keyboard access. The captures show both labels in full. The manual script requested 760 × 550. The actual window dimensions were not reported for this run. The [Tester review of H4](https://github.com/Stepigor98/MillionaireQuiz/commit/ae3fe57584c963c98078f3fa0e01ba54cb12310e#commitcomment-215433839) accepted the new layout after checking mouse and keyboard activation at minimum size. Direct screenshot links remain unavailable in this record.
 
 **Codex-only Tk probe.** With the fixture below, player H4 and Tk scaling 1.3333, call `update()` before and after `lifeline_btn.invoke()`. At 760 × 550 the mapped button occupied (181,350), 122 × 26 in both states. The status moved from (283,386), 193 × 22 to (303,386), 153 × 22. The gap was 10 px. The button changed from normal “50/50” to disabled “50/50 used”. A and D survived. Database bytes matched after closing. Probe exit 0. Geometry alone cannot establish readability.
 
@@ -54,7 +54,7 @@ Activation preserves the original question, index and winnings. Use fixture key 
 
 ### Shared strategy test (Backend)
 
-Run each row independently through [LifelineContext](../../MillionaireQuiz_Folder/lifelines/strategies.py) with both `FiftyFiftyStrategy` and the proposed behavioural fake. Call `use_lifeline(slots, correct, available)` with a fresh `slots = [0, 1, 2, 3]`. Assert the input list is unchanged and compare all three returned fields against these fixed expectations.
+Run each row independently through [LifelineContext](../../MillionaireQuiz_Folder/lifelines/strategies.py) with both `FiftyFiftyStrategy` and the [behavioural fake](../../tests/test_baseline.py#L111). Call `use_lifeline(slots, correct, available)` with a fresh `slots = [0, 1, 2, 3]`. Assert the input list is unchanged and compare all three returned fields against these fixed expectations.
 
 | correct | available | visible_options (ordered) | lifeline_available | message |
 |---|---|---|---|---|
@@ -73,7 +73,17 @@ The second success case rejects a fake that always returns `[3, 0]`. Availabilit
 
 **Old fixture.** Export the exact H3 SHA above. Before imports set `MILLIONAIRE_DB_PATH` to a new temporary file, touch it and run H3 [db.init_db()](../../MillionaireQuiz_Folder/data/db.py). Clear seeded questions only in that disposable file. Use H3 `add_question` for 3 easy, 3 medium, 3 hard and 1 expert, text `H4 <level> <zero-based ordinal>`, options A/B/C/D, correct 3, category Synthetic. Close and retain this H3 fixture. Give H4 a separate copy. Expect unchanged schema and rows after init and use, and ten mapped questions in level order from `fetch_game_questions()`. Compare sets within each randomized level. No migration is needed because styling changes no stored fields or formats.
 
-**Negative case.** Remove the sole expert row only in a disposable copy. Snapshot after removal. Fetch must raise `ValueError` for insufficient questions without modifying the file. The H3 Codex probe observed this error and unchanged bytes in its temporary database after the positive check. H4 compatibility remains to be verified.
+**Negative case.** Remove the sole expert row only in a disposable copy. Snapshot after removal. Fetch must raise `ValueError` for insufficient questions without modifying the file. The H3 Codex probe observed this error and unchanged bytes in its temporary database after the positive check. The [final H4 run](../evidence/H4.md#final-verification) confirmed this result on a separate copy of the H3 fixture.
+
+## Architecture decision and H5 handoff
+
+The [assessed H4 checkpoint](https://github.com/Stepigor98/MillionaireQuiz/commit/ce2a8cd9e6b45f1dcfc8787aaa8d8a49f4f0aae2) keeps answer selection in the strategy and once-per-game state in App and GameScreen. The [Backend review](https://github.com/Stepigor98/MillionaireQuiz/commit/739ae472da03b8a777f7b20b356bcd7986b5fe65#commitcomment-215411988) prompted this distinction. Backend [accepted the revised contract](https://github.com/Stepigor98/MillionaireQuiz/commit/62e737d0c293b79259f66ffa796e3292e2bc9ca0#commitcomment-215413876). Both implementations passed all four selection cases. The controller checks separately establish when selection may run.
+
+**Sequence results.** The [controller test](https://github.com/Stepigor98/MillionaireQuiz/blob/ce2a8cd9e6b45f1dcfc8787aaa8d8a49f4f0aae2/SoftwareProject2026/tests/test_baseline.py#L345-L415) found no counterexample across 341 traces. Counting the initial state of each trace and the state after each action gives 1,593 comparisons, including repeated prefixes. The enumeration covers four actions, at most four steps and a fixed correct slot D. Longer sequences and other answer keys fall outside that bound.
+
+**Storage decision.** H4 needs no migration. The SQLite adapter is unchanged from H3, and the real adapter preserved the ten-row fixture byte for byte. Removing the only expert question made the read fail as expected without changing the nine remaining rows. After the [initial CI failure](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49644358309), the corrected runner verified the imported H3 adapter by file identity before creating the fixture. [Checkpoint CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49884958506) passed.
+
+**H5 handoff.** Keep the H3 release commit available to the historical runner. A source ZIP alone lacks the Git history it reads. The fixture checks cover a valid question bank and a missing expert question. H5 must still exercise rollback and restoration on a fresh target. See [final verification](../evidence/H4.md#final-verification) for the desktop and SQLite results.
 
 ## Frontend verification
 
