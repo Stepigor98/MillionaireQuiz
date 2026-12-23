@@ -34,6 +34,32 @@ python -B -m tkinter
 The Tk test command requires a display. Close the test window before
 starting the game.
 
+### Windows troubleshooting for missing init.tcl
+
+If Tk reports `Cannot find a usable init.tcl`, check whether your Windows
+CPython 3.14.10 installation ships the two archives below. For that layout,
+run this from `SoftwareProject2026` in the fresh H2 virtual environment.
+It unpacks the installed libraries inside the virtual environment and
+sets their paths for this PowerShell session only. A desktop session is
+still required. If the archives are missing, check the Tcl/Tk component
+of your Python installation.
+
+```powershell
+$python = (Resolve-Path '.venv/Scripts/python.exe').Path
+$tcl = & $python -B -c "import sys; from pathlib import Path; print(Path(sys.base_prefix) / 'tcl')"
+$runtime = Join-Path (Resolve-Path '.venv').Path ('tk-' + [guid]::NewGuid())
+foreach ($archive in 'libtcl9.0.4.zip', 'libtk9.0.4.zip') {
+    Expand-Archive -LiteralPath (Join-Path $tcl $archive) -DestinationPath $runtime -ErrorAction Stop
+}
+$env:TCL_LIBRARY = Join-Path $runtime 'tcl_library'
+$env:TK_LIBRARY = Join-Path $runtime 'tk_library'
+& $python -B tests/gui_smoke.py
+"GUI_EXIT=$LASTEXITCODE"
+```
+
+Expect both smoke sections to print PASS and `GUI_EXIT=0`. Use the same
+PowerShell session for the H2 manual launch. Close it to discard the overrides.
+
 ## Start with disposable data
 
 Run from `SoftwareProject2026`. The app reads `MILLIONAIRE_DB_PATH` at
