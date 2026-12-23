@@ -96,9 +96,9 @@ M. Start as `H3 Player`, shrink to the minimum window size and record the origin
 - Tester reruns U and G at the export SHA and records environment, markers and exits, including any startup or cleanup failures. Architect reviews one teammate's bounded check against H1 and records the finding and disposition.
 - Acceptance evidence includes expected and actual outcomes per assigned check, reproducible commands, and links to the revision, Issue, human contributions, reviews and run evidence where they exist. Record gaps and human release decisions explicitly.
 
-## Human evidence to complete after personal verification
+## Original verification checklist
 
-Record the person's name and role, their owned change and rationale, and a link to the contributed artifact. For a substantive review, identify the teammate's artifact and SHA, the H1 criterion or risk checked, the finding and its resolution or open disposition. For personal reproduction, record SHA, OS, PowerShell, Python, Tcl/Tk, SQLite, input and setup, exact command or interaction, expected and actual state, exit code if applicable, and transcript or screenshot link. For AI-assisted work, record the AI context, the action taken, the independent human check and the resulting human decision with rationale. Explain which layers and paths the evidence covers. Personal reproduction, review, and acceptance remain pending.
+Record the person's name and role, their owned change and rationale, and a link to the contributed artifact. For a substantive review, identify the teammate's artifact and SHA, the H1 criterion or risk checked, the finding and its resolution or open disposition. For personal reproduction, record SHA, OS, PowerShell, Python, Tcl/Tk, SQLite, input and setup, exact command or interaction, expected and actual state, exit code if applicable, and transcript or screenshot link. For AI-assisted work, record the AI context, the action taken, the independent human check and the resulting human decision with rationale. Explain which layers and paths the evidence covers. The [H3 evidence index](../evidence/H3.md#individual-contributions-and-decisions) records the subsequent personal checks and decisions.
 
 ## Actual H3 baseline — Codex run
 
@@ -112,7 +112,7 @@ The run used a fresh export of `10c484a12682566060d8126935788e5b7f2f538e` with W
 | G with the default Tcl/Tk library discovery | Both smoke sections and cleanup pass | App construction raised TclError for missing usable init.tcl before any GUI assertions | 1 |
 | G with the bundled Tcl/Tk script archives extracted as below | Same expectations, including validation, retry, repeat, progression, replay, cash-out and unchanged SQLite | Both PASS markers printed and process completed successfully | 0 |
 
-Both exported quiz.db files retained SHA-256 `2921aee73c9d627402add377418726a8c703846c2ca8581a328cbff4f6c7c75c` across the initial suite and GUI retry. The tests used their own temporary runtime files. The retry exercised programmatic Tk widget activation and the H2 assertions for A/B/C/D with D correct, trimmed duplicates and an injected exception. Manual mouse, keyboard and minimum-size observations remain pending.
+Both exported quiz.db files retained SHA-256 `2921aee73c9d627402add377418726a8c703846c2ca8581a328cbff4f6c7c75c` across the initial suite and GUI retry. The tests used their own temporary runtime files. The retry exercised programmatic Tk widget activation and the H2 assertions for A/B/C/D with D correct, trimmed duplicates and an injected exception. See the later [physical input and layout checks](#h3-frontend-functional-verification).
 
 For the exact successful retry, use a separate PowerShell process or restore any prior environment overrides after running these commands. Run from the exported application root with the variables from the reproduction block. The commands resolve the base installation from the venv executable in `$python`. This also works when `python` on PATH is 3.11 and `py -3.14` created the venv with 3.14.10. The archive names match the bundled runtime observed in this run.
 
@@ -132,9 +132,9 @@ $before = $paths | Get-FileHash
 "Exported DB differences=$(@(Compare-Object $before ($paths | Get-FileHash) -Property Path,Hash).Count)"
 ```
 
-## Personal reproduction ? user-supplied PowerShell transcript
+## Architect baseline reproduction in PowerShell
 
-Pavels Semjonovs (Architect) supplied a terminal transcript from a fresh export of `10c484a12682566060d8126935788e5b7f2f538e`. The transcript is attached to the H3 conversation. A shareable transcript permalink remains to be supplied. The setup used Windows NT 10.0.26300.0, PowerShell 5.1.26100.10068 and `py -3.14 -B -m venv --without-pip .venv`. The probe confirmed isolated CPython 3.14.10 AMD64, Tcl/Tk 9.0/9.0 and SQLite 3.50.4. Commands and fixture inputs are listed under [Reproduction](#reproduction) and [Actual H3 baseline](#actual-h3-baseline--codex-run).
+Pavels Semjonovs (Architect) supplied a terminal transcript from a fresh export of `10c484a12682566060d8126935788e5b7f2f538e`. The transcript is attached to the H3 conversation. The table below summarizes the transcript. No public copy is linked. The setup used Windows NT 10.0.26300.0, PowerShell 5.1.26100.10068 and `py -3.14 -B -m venv --without-pip .venv`. The probe confirmed isolated CPython 3.14.10 AMD64, Tcl/Tk 9.0/9.0 and SQLite 3.50.4. Commands and fixture inputs are listed under [Reproduction](#reproduction) and [Actual H3 baseline](#actual-h3-baseline--codex-run).
 
 | Check | Expected | Observed in the personal transcript | Exit |
 | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ Codex supplied the traceability matrix, pre-run expectations and reproduction co
 
 The runner also observed a surviving neighbor in the same row or column and an eliminated opposite corner in the questions they tried. [GameScreen](../../MillionaireQuiz_Folder/screens/game_screen.py) places A/B on the top row and C/D on the bottom row. The [strategy](../../MillionaireQuiz_Folder/lifelines/strategies.py) keeps the correct slot and the first wrong slot in input order. For A, B and C as the correct slot, the respective wrong survivors are B, A and A. For D as the correct slot, the survivor is A, so the two survivors are diagonal. The H2 smoke checks that D-correct example. H1 specifies original positions and two wrong eliminations, with no geometric constraint.
 
-The question identity and answer-key method were not specified. Differences across games do not establish randomness for a fixed question. Repeat activation, next-question behavior and cash-out have automated smoke evidence from the personal run. Separate manual observations for those paths remain pending. Human review, contribution rationale and the final human decision remain pending.
+The question identity and answer-key method were not specified. Differences across games do not establish randomness for a fixed question. Repeat activation, next-question behavior and cash-out have automated smoke evidence from the personal run. This baseline transcript does not establish those manual interactions. See the [subsequent pre-release check](../evidence/H3.md#architects-personal-pre-release-check) and [release verification](../evidence/H3.md#published-release).
 
 ## H3 Frontend functional verification
 
