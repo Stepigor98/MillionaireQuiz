@@ -1,7 +1,7 @@
-# Millionaire Quiz — H3 release notes (draft)
+# Millionaire Quiz — H3 release notes
 
 Millionaire Quiz is a desktop game built using **Python, Tkinter, and SQLite**.
-The proposed tag is `v0.2`. The release SHA, final CI and publication are pending.
+[v0.2](https://github.com/Stepigor98/MillionaireQuiz/releases/tag/v0.2) was published at [`d75a1be`](https://github.com/Stepigor98/MillionaireQuiz/commit/d75a1be080acc51f697030d42e19ef9aaaa6b393). [CI](https://github.com/Stepigor98/MillionaireQuiz/actions/runs/49148733137) passed on that commit. See [release verification and feedback](docs/evidence/H3.md#published-release).
 
 ## Inherited from Part I
 
